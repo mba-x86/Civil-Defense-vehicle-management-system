@@ -58,7 +58,7 @@ export async function saveRef(table: string, _: FormState, fd: FormData): Promis
     : await supabase.from(t).insert(payload as never);
   if (error) return { error: dbMessage(error), values };
   revalidatePath(REF_PATH[t]);
-  redirect(REF_PATH[t]);
+  return { done: true };
 }
 
 export async function deleteRef(table: string, fd: FormData): Promise<void> {

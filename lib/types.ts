@@ -19,4 +19,4 @@ export type OrderRow = {
   vehicles: { code: string; vehicle_types: { name: string } | null; stations: { name: string } | null } | null;
 };
 
-export type FormState = { error?: string; fieldErrors?: Record<string, string>; values?: Record<string, string> } | undefined;
+export type FormState = { done?: boolean; error?: string; fieldErrors?: Record<string, string>; values?: Record<string, string> } | undefined;

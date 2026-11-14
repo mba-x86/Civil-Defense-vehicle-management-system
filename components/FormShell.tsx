@@ -1,15 +1,16 @@
 'use client';
 
-import { createContext, useActionState, useContext } from 'react';
+import { createContext, useActionState, useContext, useEffect } from 'react';
 import type { FormState } from '@/lib/types';
 
 const Ctx = createContext<FormState>(undefined);
 
-export function FormShell({ action, children, submitLabel, cancelHref, id }: {
+export function FormShell({ action, children, submitLabel, cancelHref, onCancel, onDone, id }: {
   action: (s: FormState, fd: FormData) => Promise<FormState>;
-  children: React.ReactNode; submitLabel: string; cancelHref?: string; id?: string;
+  children: React.ReactNode; submitLabel: string; cancelHref?: string; onCancel?: () => void; onDone?: () => void; id?: string;
 }) {
   const [state, formAction, pending] = useActionState(action, undefined);
+  useEffect(() => { if (state?.done) onDone?.(); }, [state, onDone]);
   return (
     <Ctx.Provider value={state}>
       <form action={formAction} noValidate className="fcol" aria-busy={pending}>
@@ -18,6 +19,7 @@ export function FormShell({ action, children, submitLabel, cancelHref, id }: {
         {children}
         <div className="acts">
           <button type="submit" className="btn btn-p" disabled={pending}>{pending ? 'جارٍ الحفظ…' : submitLabel}</button>
+          {onCancel && <button type="button" className="btn btn-s" onClick={onCancel}>إلغاء</button>}
           {cancelHref && <a className="btn btn-s" href={cancelHref}>إلغاء</a>}
         </div>
       </form>

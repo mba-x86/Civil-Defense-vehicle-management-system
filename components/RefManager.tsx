@@ -1,53 +1,75 @@
-import Link from 'next/link';
+'use client';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ConfirmButton } from '@/components/ConfirmButton';
 import { Field, FormShell } from '@/components/FormShell';
 import { Icon, type IconName } from '@/components/Icon';
-import { deleteRef, saveRef } from '@/lib/actions';
+import type { FormState } from '@/lib/types';
 
 type Col = { name: string; label: string; required?: boolean; dir?: 'ltr' | 'rtl'; rows?: number };
+type Row = { id: string } & Record<string, unknown>;
 
-/** Shared list + add/edit form for vehicle types and stations. */
-export function RefManager({ table, title, singular, icon, cols, rows, counts, editId, error }: {
-  table: 'vehicle_types' | 'stations'; title: string; singular: string; icon: IconName; cols: Col[];
-  rows: ({ id: string } & Record<string, unknown>)[]; counts: Record<string, number>; editId?: string; error?: string;
+/** List + add/edit popup (native <dialog>) shared by vehicle types and stations. */
+export function RefManager({ title, singular, icon, cols, rows, counts, error, save, remove }: {
+  title: string; singular: string; icon: IconName; cols: Col[]; rows: Row[]; counts: Record<string, number>; error?: string;
+  save: (s: FormState, fd: FormData) => Promise<FormState>;
+  remove: (fd: FormData) => Promise<void>;
 }) {
-  const path = table === 'stations' ? '/stations' : '/types';
-  const editing = rows.find(r => r.id === editId);
-  const del = deleteRef.bind(null, table);
-  const save = saveRef.bind(null, table);
+  const ref = useRef<HTMLDialogElement>(null);
+  const [editing, setEditing] = useState<Row | null>(null);
+  const [nonce, setNonce] = useState(0); // fresh form state on every open
+
+  const open = (row: Row | null) => { setEditing(row); setNonce(n => n + 1); };
+  const close = useCallback(() => { ref.current?.close(); }, []);
+  useEffect(() => { if (nonce > 0) ref.current?.showModal(); }, [nonce]);
+
   return (
     <>
-      <div className="ph"><div><h1>{title}</h1><p className="sub">{rows.length} سجل</p></div></div>
+      <div className="ph">
+        <div><h1>{title}</h1><p className="sub">{rows.length} سجل</p></div>
+        <div className="acts"><button type="button" className="btn btn-p" onClick={() => open(null)}><Icon name="plus" />إضافة {singular}</button></div>
+      </div>
       {error && <div role="alert" className="callout c-bad"><div><h3>{error}</h3></div></div>}
-      <div className="split">
-        <section className="card" aria-label={title}>
-          {rows.length === 0 ? (
-            <div className="empty"><Icon name={icon} size={28} /><strong>لا سجلات بعد</strong><span className="xs">أضف {singular} من النموذج.</span></div>
-          ) : (
-            <ul className="list">
-              {rows.map(r => (
-                <li key={r.id} className={`li${r.id === editId ? ' sel' : ''}`}>
+
+      <section className="card" aria-label={title}>
+        {rows.length === 0 ? (
+          <div className="empty"><Icon name={icon} size={28} /><strong>لا سجلات بعد</strong>
+            <button type="button" className="btn btn-p" onClick={() => open(null)}>إضافة {singular}</button></div>
+        ) : (
+          <ul className="list">
+            {rows.map(r => {
+              const n = counts[r.id] ?? 0;
+              return (
+                <li key={r.id} className="li">
                   <div className="li-m"><span className="li-t">{String(r.name)}</span>
                     <span className="xs">{cols.slice(1).map(c => r[c.name]).filter(Boolean).join(' · ')}</span></div>
-                  <span className="badge b-neu">{counts[r.id] ?? 0} مركبة</span>
-                  <Link className="btn btn-s" href={`${path}?edit=${r.id}`}>تعديل</Link>
-                  <form action={del}><input type="hidden" name="id" value={r.id} />
-                    {(counts[r.id] ?? 0) > 0
-                      ? <span className="btn btn-s" aria-disabled="true" title="مرتبط بمركبات">حذف</span>
-                      : <ConfirmButton label="حذف" confirmText="حذف نهائي؟" confirmLabel="تأكيد" />}
+                  <span className="badge b-neu">{n} مركبة</span>
+                  <button type="button" className="btn btn-s btn-sm" onClick={() => open(r)}>تعديل</button>
+                  <form action={remove}><input type="hidden" name="id" value={r.id} />
+                    {n > 0
+                      ? <span className="btn btn-s btn-sm" aria-disabled="true" title="مرتبط بمركبات">حذف</span>
+                      : <ConfirmButton className="btn btn-s btn-sm" label="حذف" confirmText="حذف نهائي؟" confirmLabel="تأكيد" />}
                   </form>
                 </li>
-              ))}
-            </ul>
-          )}
-        </section>
-        <section className="card pad stack" aria-labelledby="h-form">
-          <h2 id="h-form">{editing ? `تعديل ${singular}` : `إضافة ${singular}`}</h2>
-          <FormShell key={editing?.id ?? 'new'} action={save} id={editing?.id} submitLabel={editing ? 'حفظ' : 'إضافة'} cancelHref={editing ? path : undefined}>
-            {cols.map(c => <Field key={c.name} name={c.name} label={c.label} required={c.required} dir={c.dir} rows={c.rows} initial={editing ? (editing[c.name] as string | null) : ''} />)}
-          </FormShell>
-        </section>
-      </div>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+
+      <dialog ref={ref} className="modal" aria-labelledby="m-title" onClick={e => { if (e.target === ref.current) close(); }}>
+        {nonce > 0 && (
+          <div className="modal-b">
+            <div className="acts" style={{ justifyContent: 'space-between' }}>
+              <h2 id="m-title">{editing ? `تعديل ${singular}` : `إضافة ${singular}`}</h2>
+              <button type="button" className="btn btn-t btn-i" onClick={close} aria-label="إغلاق"><Icon name="x" /></button>
+            </div>
+            <FormShell key={nonce} action={save} id={editing?.id} submitLabel={editing ? 'حفظ' : 'إضافة'} onCancel={close} onDone={close}>
+              {cols.map(c => <Field key={c.name} name={c.name} label={c.label} required={c.required} dir={c.dir} rows={c.rows} initial={editing ? (editing[c.name] as string | null) : ''} />)}
+            </FormShell>
+          </div>
+        )}
+      </dialog>
     </>
   );
 }
