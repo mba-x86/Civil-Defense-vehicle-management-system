@@ -1,0 +1,49 @@
+import { describe, expect, it } from 'vitest';
+import { buildAlerts, daysUntil, docLevel, docNote, formatDate, plural, todayISO } from '@/lib/domain';
+
+describe('dates', () => {
+  it('daysUntil handles month and DST boundaries exactly', () => {
+    expect(daysUntil('2026-11-14', '2026-11-14')).toBe(0);
+    expect(daysUntil('2026-12-01', '2026-11-14')).toBe(17);
+    expect(daysUntil('2026-03-30', '2026-03-26')).toBe(4);
+    expect(daysUntil('2026-11-10', '2026-11-14')).toBe(-4);
+  });
+  it('todayISO uses the Palestine calendar day, not UTC', () => {
+    expect(todayISO(new Date('2026-11-14T22:30:00Z'))).toBe('2026-11-15');
+  });
+  it('formats dates dd/mm/yyyy', () => {
+    expect(formatDate('2026-01-09')).toBe('09/01/2026');
+    expect(formatDate(null)).toBe('—');
+  });
+});
+
+describe('docLevel', () => {
+  const t = '2026-11-14';
+  it('classifies expired / soon / ok / none', () => {
+    expect(docLevel('2026-11-13', t).level).toBe('expired');
+    expect(docLevel('2026-11-14', t).level).toBe('soon');
+    expect(docLevel('2026-12-14', t).level).toBe('soon');
+    expect(docLevel('2026-12-15', t).level).toBe('ok');
+    expect(docLevel(null, t).level).toBe('none');
+  });
+  it('writes Arabic notes with correct duals', () => {
+    expect(plural(2)).toBe('يومين');
+    expect(docNote('expired', -1)).toBe('منتهٍ منذ يوم واحد');
+    expect(docNote('soon', 0)).toBe('ينتهي اليوم');
+  });
+});
+
+describe('buildAlerts', () => {
+  const base = { id: 'a', code: 'CD-1', status: 'ready' as const, insurance_expiry: null, license_expiry: null, next_service_date: null };
+  it('orders by urgency and skips service for vehicles already in maintenance', () => {
+    const t = '2026-11-14';
+    const res = buildAlerts([
+      { ...base, insurance_expiry: '2026-11-20', next_service_date: '2026-11-01' },
+      { ...base, id: 'b', code: 'CD-2', status: 'maintenance', license_expiry: '2026-11-10', next_service_date: '2026-10-01' },
+    ], t);
+    expect(res.map(a => [a.code, a.kind])).toEqual([['CD-1', 'service'], ['CD-2', 'license'], ['CD-1', 'insurance']]);
+  });
+  it('emits nothing for healthy vehicles', () => {
+    expect(buildAlerts([{ ...base, insurance_expiry: '2027-01-01' }], '2026-11-14')).toEqual([]);
+  });
+});

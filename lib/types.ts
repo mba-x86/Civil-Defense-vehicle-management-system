@@ -1,0 +1,22 @@
+import type { VehicleStatus } from '@/lib/domain';
+
+export type RefRow = { id: string; name: string };
+export type VehicleType = RefRow & { description: string | null };
+export type Station = RefRow & { governorate: string | null; phone: string | null };
+
+export type Vehicle = {
+  id: string; code: string; plate: string | null; vin: string | null; make: string | null; model: string | null;
+  year: number | null; fuel: string | null; mileage_km: number | null; equipment: string | null; notes: string | null;
+  type_id: string; station_id: string; status: VehicleStatus;
+  insurance_expiry: string | null; license_expiry: string | null; next_service_date: string | null;
+};
+export type VehicleRow = Vehicle & { vehicle_types: { name: string } | null; stations: { name: string } | null };
+
+export type OrderRow = {
+  id: string; vehicle_id: string; kind: 'periodic' | 'corrective' | 'emergency';
+  priority: 'normal' | 'high' | 'urgent'; description: string; workshop: string | null;
+  expected_date: string | null; stage: number; started_at: string; finished_at: string | null;
+  vehicles: { code: string; vehicle_types: { name: string } | null; stations: { name: string } | null } | null;
+};
+
+export type FormState = { error?: string; fieldErrors?: Record<string, string>; values?: Record<string, string> } | undefined;

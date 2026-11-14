@@ -1,1 +1,6 @@
-/civil_defense_vehicle-management-system_prototype_final
+node_modules
+.next
+.env*
+!.env.example
+*.tsbuildinfo
+next-env.d.ts

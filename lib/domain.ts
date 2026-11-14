@@ -1,0 +1,83 @@
+export const STAGES = ['تسجيل البلاغ', 'التشخيص', 'قيد الإصلاح', 'الفحص والتجربة', 'جاهزة للتسليم'] as const;
+
+export type VehicleStatus = 'ready' | 'maintenance' | 'out_of_service';
+export type DocLevel = 'expired' | 'soon' | 'ok' | 'none';
+
+export const STATUS_META: Record<VehicleStatus, { label: string; badge: string }> = {
+  ready: { label: 'جاهزة', badge: 'b-ok' },
+  maintenance: { label: 'في الصيانة', badge: 'b-warn' },
+  out_of_service: { label: 'خارج الخدمة', badge: 'b-bad' },
+};
+
+export const KIND_LABEL = { periodic: 'صيانة دورية', corrective: 'إصلاح عطل', emergency: 'طارئة' } as const;
+export const PRIORITY_LABEL = { normal: 'عادية', high: 'مرتفعة', urgent: 'عاجلة' } as const;
+
+export const WARN_DAYS = 30;
+
+/** Calendar date (YYYY-MM-DD) in the Palestine timezone. */
+export function todayISO(now: Date = new Date(), tz = 'Asia/Hebron'): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+}
+
+/** Whole days from `today` to `iso` (negative = past). Both are plain dates, so UTC math is exact. */
+export function daysUntil(iso: string, today: string): number {
+  return Math.round((Date.parse(iso + 'T00:00:00Z') - Date.parse(today + 'T00:00:00Z')) / 86_400_000);
+}
+
+export function docLevel(iso: string | null, today: string): { level: DocLevel; days: number | null } {
+  if (!iso) return { level: 'none', days: null };
+  const d = daysUntil(iso, today);
+  return { level: d < 0 ? 'expired' : d <= WARN_DAYS ? 'soon' : 'ok', days: d };
+}
+
+export function plural(n: number): string {
+  const a = Math.abs(n);
+  return a === 1 ? 'يوم واحد' : a === 2 ? 'يومين' : a <= 10 ? `${a} أيام` : `${a} يوماً`;
+}
+
+export function docNote(level: DocLevel, days: number | null): string {
+  if (level === 'none' || days === null) return 'غير مسجّل';
+  if (level === 'expired') return `منتهٍ منذ ${plural(days)}`;
+  if (level === 'soon') return days === 0 ? 'ينتهي اليوم' : `ينتهي خلال ${plural(days)}`;
+  return 'ساري';
+}
+
+export const LEVEL_BADGE: Record<DocLevel, string> = { expired: 'b-bad', soon: 'b-warn', ok: 'b-ok', none: 'b-neu' };
+
+export function formatDate(iso: string | null): string {
+  if (!iso) return '—';
+  const [y, m, d] = iso.slice(0, 10).split('-');
+  return `${d}/${m}/${y}`;
+}
+
+export type AlertKind = 'insurance' | 'license' | 'service';
+export type Alert = { vehicleId: string; code: string; kind: AlertKind; level: 'expired' | 'soon'; days: number; text: string };
+
+const ALERT_LABEL: Record<AlertKind, string> = { insurance: 'التأمين', license: 'الترخيص', service: 'موعد الصيانة' };
+
+type AlertInput = {
+  id: string; code: string; status: VehicleStatus;
+  insurance_expiry: string | null; license_expiry: string | null; next_service_date: string | null;
+};
+
+/** Expired/expiring documents and due services, most urgent first. Vehicles already in maintenance skip the service alert. */
+export function buildAlerts(vehicles: AlertInput[], today: string): Alert[] {
+  const out: Alert[] = [];
+  for (const v of vehicles) {
+    const checks: [AlertKind, string | null][] = [['insurance', v.insurance_expiry], ['license', v.license_expiry]];
+    if (v.status !== 'maintenance') checks.push(['service', v.next_service_date]);
+    for (const [kind, iso] of checks) {
+      const { level, days } = docLevel(iso, today);
+      if ((level !== 'expired' && level !== 'soon') || days === null) continue;
+      const text = kind === 'service'
+        ? (level === 'expired' ? `${ALERT_LABEL[kind]} متأخر منذ ${plural(days)}` : `${ALERT_LABEL[kind]} خلال ${plural(days)}`)
+        : `${ALERT_LABEL[kind]} ${docNote(level, days)}`;
+      out.push({ vehicleId: v.id, code: v.code, kind, level, days, text });
+    }
+  }
+  return out.sort((a, b) => a.days - b.days);
+}
+
+export function daysInWorkshop(startedAt: string, now: Date = new Date()): number {
+  return Math.max(0, Math.floor((now.getTime() - Date.parse(startedAt)) / 86_400_000));
+}

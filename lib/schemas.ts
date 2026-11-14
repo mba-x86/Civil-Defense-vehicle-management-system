@@ -1,0 +1,49 @@
+import { z } from 'zod';
+
+const text = (max = 200) => z.string().trim().max(max).transform(v => (v === '' ? null : v));
+const reqText = (label: string, min = 2, max = 120) =>
+  z.string().trim().min(min, `${label} مطلوب`).max(max, `${label} طويل جداً`);
+const date = z.union([z.literal('').transform(() => null), z.iso.date('تاريخ غير صالح')]);
+const int = (min: number, max: number, label: string) =>
+  z.union([
+    z.literal('').transform(() => null),
+    z.string().regex(/^\d+$/, `${label}: رقم صحيح`).transform(Number).refine(n => n >= min && n <= max, `${label}: خارج المدى`),
+  ]);
+
+export const refSchemas = {
+  vehicle_types: z.object({ name: reqText('اسم النوع', 2, 80), description: text(300) }),
+  stations: z.object({ name: reqText('اسم المركز', 2, 80), governorate: text(80), phone: text(30) }),
+};
+
+export const vehicleSchema = z.object({
+  code: reqText('رقم المركبة', 2, 32),
+  plate: text(32), vin: text(40), make: text(60), model: text(60), fuel: text(30),
+  year: int(1970, 2100, 'سنة الصنع'),
+  mileage_km: int(0, 5_000_000, 'العداد'),
+  equipment: text(500), notes: text(1000),
+  type_id: z.uuid('اختر نوع المركبة'),
+  station_id: z.uuid('اختر المركز'),
+  status: z.enum(['ready', 'out_of_service']).default('ready'),
+  insurance_expiry: date, license_expiry: date, next_service_date: date,
+});
+
+export const sendSchema = z.object({
+  vehicle_id: z.uuid('اختر المركبة'),
+  kind: z.enum(['periodic', 'corrective', 'emergency']),
+  priority: z.enum(['normal', 'high', 'urgent']),
+  description: reqText('وصف العطل أو العمل', 3, 1000),
+  workshop: text(120),
+  expected_date: date,
+});
+
+export const finishSchema = z.object({ order_id: z.uuid(), next_service: date });
+
+/** Flattens a zod error into { field: first message }. */
+export function fieldErrors(err: z.ZodError): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const issue of err.issues) {
+    const key = String(issue.path[0] ?? '_');
+    out[key] ??= issue.message;
+  }
+  return out;
+}
