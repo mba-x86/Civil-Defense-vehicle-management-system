@@ -49,6 +49,10 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
                 );
               })}
             </ol>
+            <div className="stagebar">
+              <div className="acts" style={{ justifyContent: 'space-between' }}><strong>{STAGES[o.stage - 1]}</strong><span className="xs">المرحلة {o.stage} من 5</span></div>
+              <span className="segs" role="img" aria-label={`المرحلة ${o.stage} من 5`}>{STAGES.map((_, i) => <span key={i} className="sg" style={{ background: i < o.stage ? 'var(--warn-f)' : undefined, height: 8 }} />)}</span>
+            </div>
             <dl className="meta">
               <div><dt>بدأت</dt><dd><bdi>{formatDate(o.started_at)}</bdi> · {plural(daysInWorkshop(o.started_at))}</dd></div>
               <div><dt>الموعد المتوقع</dt><dd className={late ? 'late-t' : undefined}><bdi>{formatDate(o.expected_date)}</bdi></dd></div>
@@ -75,17 +79,18 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
       {finished.length > 0 && (
         <section className="card" aria-labelledby="h-fin">
           <div className="card-h"><h2 id="h-fin">آخر ما أُنجز</h2></div>
-          <div className="scroll"><div className="t-ord" role="table" aria-labelledby="h-fin">
-            <div className="tr th" role="row">{['المركبة', 'النوع', 'الوصف', 'بدأت', 'انتهت', ''].map((h, i) => <span key={i} role="columnheader">{h}</span>)}</div>
+          <ul className="list">
             {finished.map(o => (
-              <div key={o.id} className="tr" role="row">
-                <span role="cell"><Link href={`/vehicles/${o.vehicle_id}`}><bdi>{o.vehicles?.code}</bdi></Link></span>
-                <span role="cell">{KIND_LABEL[o.kind]}</span><span role="cell">{o.description}</span>
-                <span role="cell"><bdi>{formatDate(o.started_at)}</bdi></span><span role="cell"><bdi>{formatDate(o.finished_at)}</bdi></span>
-                <span role="cell"><form action={reopenMaintenance}><input type="hidden" name="order_id" value={o.id} /><ConfirmButton className="btn btn-t" label="إعادة فتح" confirmText="إعادة المركبة للصيانة؟" confirmLabel="تأكيد" /></form></span>
-              </div>
+              <li key={o.id} className="li">
+                <div className="li-m">
+                  <span className="li-t"><Link href={`/vehicles/${o.vehicle_id}`}><bdi>{o.vehicles?.code}</bdi></Link> <span className="sub">· {KIND_LABEL[o.kind]}</span></span>
+                  <span className="sub">{o.description}</span>
+                  <span className="xs"><bdi>{formatDate(o.started_at)}</bdi> ← <bdi>{formatDate(o.finished_at)}</bdi></span>
+                </div>
+                <form action={reopenMaintenance}><input type="hidden" name="order_id" value={o.id} /><ConfirmButton className="btn btn-t" label="إعادة فتح" confirmText="إعادة المركبة للصيانة؟" confirmLabel="تأكيد" /></form>
+              </li>
             ))}
-          </div></div>
+          </ul>
         </section>
       )}
     </>

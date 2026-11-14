@@ -65,16 +65,18 @@ export default async function VehicleDetails({ params, searchParams }: { params:
       <section className="card" aria-labelledby="h-hist">
         <div className="card-h"><h2 id="h-hist">سجل الصيانة</h2></div>
         {orders.length === 0 ? <div className="empty"><strong>لا سجل صيانة بعد</strong></div> : (
-          <div className="scroll"><div className="t-hist" role="table" aria-labelledby="h-hist">
-            <div className="tr th" role="row">{['بدأت', 'النوع', 'الوصف', 'الأولوية', 'الورشة', 'المرحلة', 'انتهت'].map(h => <span key={h} role="columnheader">{h}</span>)}</div>
+          <ul className="list">
             {orders.map(o => (
-              <div key={o.id} className="tr" role="row">
-                <span role="cell"><bdi>{formatDate(o.started_at)}</bdi></span><span role="cell">{KIND_LABEL[o.kind]}</span><span role="cell">{o.description}</span>
-                <span role="cell">{PRIORITY_LABEL[o.priority]}</span><span role="cell">{o.workshop ?? '—'}</span>
-                <span role="cell">{o.finished_at ? 'مكتملة' : STAGES[o.stage - 1]}</span><span role="cell"><bdi>{formatDate(o.finished_at)}</bdi></span>
-              </div>
+              <li key={o.id} className="li">
+                <div className="li-m">
+                  <span className="li-t">{KIND_LABEL[o.kind]} <span className="sub">· {PRIORITY_LABEL[o.priority]}</span></span>
+                  <span className="sub">{o.description}</span>
+                  <span className="xs"><bdi>{formatDate(o.started_at)}</bdi> ← <bdi>{formatDate(o.finished_at)}</bdi>{o.workshop ? ` · ${o.workshop}` : ''}</span>
+                </div>
+                <Badge cls={o.finished_at ? 'b-ok' : 'b-warn'}>{o.finished_at ? 'مكتملة' : STAGES[o.stage - 1]}</Badge>
+              </li>
             ))}
-          </div></div>
+          </ul>
         )}
       </section>
     </>

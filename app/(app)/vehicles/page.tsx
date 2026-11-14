@@ -80,25 +80,26 @@ export default async function VehiclesPage({ searchParams }: { searchParams: SP 
             {filtered ? <Link className="btn btn-s" href="/vehicles">مسح التصفية</Link> : <Link className="btn btn-p" href="/vehicles/new">إضافة أول مركبة</Link>}
           </div>
         ) : (
-          <div className="scroll"><div className="t-veh" role="table" aria-label="قائمة المركبات">
-            <div className="tr th" role="row">{['المركبة', 'النوع', 'المركز', 'الحالة', 'التأمين', 'الترخيص', 'الصيانة القادمة', '', ''].map((h, i) => <span key={i} role="columnheader">{h}</span>)}</div>
+          <div className="vlist" role="list" aria-label="قائمة المركبات">
+            <div className="vrow vhead" aria-hidden="true">{['المركبة', 'النوع / المركز', 'الحالة', 'التأمين', 'الترخيص', 'الصيانة القادمة', ''].map((h, i) => <span key={i}>{h}</span>)}</div>
             {rows.map(v => {
               const ins = docLevel(v.insurance_expiry, today), lic = docLevel(v.license_expiry, today), svc = docLevel(v.next_service_date, today);
+              const svcNote = svc.level === 'expired' ? 'متأخرة' : docNote(svc.level, svc.days).replace('ينتهي', 'بعد').replace('ساري', 'غير قريبة');
               return (
-                <div key={v.id} className="tr" role="row">
-                  <span role="cell"><Link className="vid" href={`/vehicles/${v.id}`}><bdi>{v.code}</bdi></Link><br /><span className="xs"><bdi>{v.plate ?? '—'}</bdi></span></span>
-                  <span role="cell">{v.vehicle_types?.name}</span>
-                  <span role="cell">{v.stations?.name}</span>
-                  <span role="cell"><Badge cls={STATUS_META[v.status].badge}>{STATUS_META[v.status].label}</Badge></span>
-                  <span role="cell"><Badge cls={LEVEL_BADGE[ins.level]}>{docNote(ins.level, ins.days)}</Badge></span>
-                  <span role="cell"><Badge cls={LEVEL_BADGE[lic.level]}>{docNote(lic.level, lic.days)}</Badge></span>
-                  <span role="cell"><Badge cls={LEVEL_BADGE[svc.level]}>{svc.level === 'expired' ? 'متأخرة' : docNote(svc.level, svc.days).replace('ينتهي', 'بعد').replace('ساري', 'غير قريبة')}</Badge></span>
-                  <span role="cell" />
-                  <span role="cell"><Link className="btn btn-t" href={`/vehicles/${v.id}`}>عرض</Link></span>
+                <div key={v.id} className="vrow" role="listitem">
+                  <span className="v-id"><Link className="vid" href={`/vehicles/${v.id}`}><bdi>{v.code}</bdi></Link><br /><span className="xs"><bdi>{v.plate ?? '—'}</bdi></span></span>
+                  <span className="v-meta"><span>{v.vehicle_types?.name}</span><span className="xs">{v.stations?.name}</span></span>
+                  <span className="v-status"><Badge cls={STATUS_META[v.status].badge}>{STATUS_META[v.status].label}</Badge></span>
+                  <span className="v-docs">
+                    <Badge cls={`${LEVEL_BADGE[ins.level]} dchip${ins.level === 'ok' ? ' ok' : ''}`}><span className="dl">التأمين: </span>{docNote(ins.level, ins.days)}</Badge>
+                    <Badge cls={`${LEVEL_BADGE[lic.level]} dchip${lic.level === 'ok' ? ' ok' : ''}`}><span className="dl">الترخيص: </span>{docNote(lic.level, lic.days)}</Badge>
+                    <Badge cls={`${LEVEL_BADGE[svc.level]} dchip${svc.level === 'ok' ? ' ok' : ''}`}><span className="dl">الصيانة: </span>{svcNote}</Badge>
+                  </span>
+                  <span className="v-act"><Link className="btn btn-t" href={`/vehicles/${v.id}`}>عرض</Link></span>
                 </div>
               );
             })}
-          </div></div>
+          </div>
         )}
 
         {total > PAGE && (

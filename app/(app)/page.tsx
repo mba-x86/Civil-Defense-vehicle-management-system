@@ -118,20 +118,19 @@ export default async function Dashboard() {
         {stations.length === 0 ? (
           <div className="empty"><Icon name="pin" size={28} /><strong>لم تُضف مراكز بعد</strong><Link className="btn btn-p" href="/stations">إضافة مركز</Link></div>
         ) : (
-          <div className="scroll"><div className="t-stn" role="table" aria-labelledby="h-st">
-            <div className="tr th" role="row"><span role="columnheader">المركز</span><span role="columnheader">المركبات</span><span role="columnheader">جاهزة</span><span role="columnheader">غير جاهزة</span><span role="columnheader">الجاهزية</span></div>
+          <ul className="list">
             {stations.map(st => {
               const vs = fleet.filter(v => v.station_id === st.id);
               const r = vs.filter(v => v.status === 'ready').length;
               const p = vs.length ? Math.round((r / vs.length) * 100) : 0;
               return (
-                <div key={st.id} className="tr" role="row">
-                  <span role="cell"><strong>{st.name}</strong></span><span role="cell">{vs.length}</span><span role="cell">{r}</span><span role="cell">{vs.length - r}</span>
-                  <span role="cell" className="acts">{vs.length ? <><span className="bar" style={{ width: 90 }}><span style={{ width: `${p}%`, background: p >= 70 ? 'var(--ok)' : p >= 40 ? '#BF8300' : 'var(--bad)' }} /></span><span className="xs">{p}%</span></> : <span className="xs">—</span>}</span>
-                </div>
+                <li key={st.id} className="li">
+                  <div className="li-m"><span className="li-t">{st.name}</span><span className="xs">{r} جاهزة من {vs.length} مركبة</span></div>
+                  {vs.length > 0 ? <><span className="bar"><span style={{ width: `${p}%`, background: p >= 70 ? 'var(--ok-f)' : p >= 40 ? 'var(--warn-f)' : 'var(--bad)' }} /></span><span className="xs" style={{ minWidth: 34, textAlign: 'end' }}>{p}%</span></> : <span className="xs">—</span>}
+                </li>
               );
             })}
-          </div></div>
+          </ul>
         )}
       </section>
     </>

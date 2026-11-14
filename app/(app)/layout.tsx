@@ -3,6 +3,7 @@ import { Badge } from '@/components/Badge';
 import { Icon } from '@/components/Icon';
 import { Nav } from '@/components/Nav';
 import { NavToggle } from '@/components/NavToggle';
+import { TabBar } from '@/components/TabBar';
 import { signOut } from '@/lib/actions';
 import { buildAlerts, todayISO } from '@/lib/domain';
 import { getFleet } from '@/lib/queries';
@@ -23,13 +24,16 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <div className="main">
         <div className="topbar">
           <NavToggle />
+          <span className="mbrand"><span className="brand-m" aria-hidden="true"><Icon name="shield" size={18} /></span>الدفاع المدني</span>
           <span className="grow" />
           <Link className="btn btn-s" href="/#alerts" aria-label={`التنبيهات: ${alerts.length} مفتوحة، منها ${critical} حرجة`}>
             <Icon name="bell" /><span>{alerts.length}</span>
             {critical > 0 && <Badge cls="b-bad">{critical} حرجة</Badge>}
           </Link>
+          <form action={signOut} className="logout"><button className="btn btn-s btn-i" type="submit" aria-label="تسجيل الخروج"><Icon name="out" /></button></form>
         </div>
         <main className="content">{children}</main>
+        <TabBar />
       </div>
     </div>
   );
