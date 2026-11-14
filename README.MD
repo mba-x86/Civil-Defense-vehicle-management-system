@@ -13,13 +13,16 @@ npm test && npm run typecheck
 ```
 
 ## Database (Supabase)
-Run in the SQL editor, in order: `supabase/migrations/0001_init.sql`, `supabase/seed.sql` (types + stations), and optionally `supabase/demo_data.sql` (12 sample vehicles).
+Run in the SQL editor, in order: `supabase/migrations/0001_init.sql`, `0002_admin_only.sql`, `supabase/seed.sql` (types + stations), and optionally `supabase/demo_data.sql` (12 sample vehicles).
 Workflow transitions (`start_maintenance`, `set_maintenance_stage`, `finish_maintenance`, `reopen_maintenance`) are Postgres functions, so vehicle status and maintenance orders can never disagree.
 
 ## Single-user access
 1. Supabase → Authentication → Users → *Add user* (email + password, auto-confirm).
 2. Authentication → Sign In / Providers → turn **off** "Allow new users to sign up".
-Row Level Security allows only authenticated users; anonymous access has no table privileges.
+Row Level Security allows only users whose `app_metadata.role` is `admin` (settable only server-side), so open sign-ups can never reach data. Grant it once:
+```sql
+update auth.users set raw_app_meta_data = raw_app_meta_data || '{"role":"admin"}' where email = 'YOU@example.com';
+```
 
 ## Deploy (Vercel)
 Import the repo, set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (Supabase → Project Settings → API Keys), deploy.

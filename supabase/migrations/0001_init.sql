@@ -1,6 +1,4 @@
 -- Civil Defence vehicle maintenance: schema, RLS, workflow functions.
-create extension if not exists pgcrypto;
-
 create type vehicle_status as enum ('ready', 'maintenance', 'out_of_service');
 create type maintenance_kind as enum ('periodic', 'corrective', 'emergency');
 create type maintenance_priority as enum ('normal', 'high', 'urgent');
@@ -64,7 +62,7 @@ create table maintenance_orders (
 create unique index one_open_order_per_vehicle on maintenance_orders (vehicle_id) where finished_at is null;
 create index maintenance_orders_vehicle_idx on maintenance_orders (vehicle_id, started_at desc);
 
-create function touch_updated_at() returns trigger language plpgsql as $$
+create function touch_updated_at() returns trigger language plpgsql set search_path = public as $$
 begin new.updated_at = now(); return new; end $$;
 create trigger vehicles_touch before update on vehicles
   for each row execute function touch_updated_at();
@@ -73,7 +71,7 @@ create trigger vehicles_touch before update on vehicles
 create function start_maintenance(
   p_vehicle uuid, p_kind maintenance_kind, p_priority maintenance_priority,
   p_description text, p_workshop text, p_expected date
-) returns uuid language plpgsql as $$
+) returns uuid language plpgsql set search_path = public as $$
 declare v_id uuid;
 begin
   perform 1 from vehicles where id = p_vehicle for update;
@@ -86,7 +84,7 @@ begin
 end $$;
 
 create function set_maintenance_stage(p_order uuid, p_stage smallint)
-returns void language plpgsql as $$
+returns void language plpgsql set search_path = public as $$
 begin
   if p_stage not between 1 and 5 then raise exception 'invalid_stage' using errcode = '22023'; end if;
   update maintenance_orders set stage = p_stage where id = p_order and finished_at is null;
@@ -94,7 +92,7 @@ begin
 end $$;
 
 create function finish_maintenance(p_order uuid, p_next_service date)
-returns void language plpgsql as $$
+returns void language plpgsql set search_path = public as $$
 declare v_vehicle uuid;
 begin
   update maintenance_orders set finished_at = now(), stage = 5
@@ -106,7 +104,7 @@ begin
 end $$;
 
 create function reopen_maintenance(p_order uuid)
-returns void language plpgsql as $$
+returns void language plpgsql set search_path = public as $$
 declare v_vehicle uuid;
 begin
   select vehicle_id into v_vehicle from maintenance_orders where id = p_order and finished_at is not null;
