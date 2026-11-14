@@ -40,8 +40,8 @@ export function Nav() {
         <div key={g.title} className="nav-g">
           <span className="nav-t">{g.title}</span>
           {g.items.map(i => (
-            <Link key={i.href} href={i.href} className={`nav-i${i.href === active ? ' on' : ''}`} aria-current={i.href === active ? 'page' : undefined}>
-              <Icon name={i.icon} />{i.label}
+            <Link key={i.href} href={i.href} title={i.label} className={`nav-i${i.href === active ? ' on' : ''}`} aria-current={i.href === active ? 'page' : undefined}>
+              <Icon name={i.icon} /><span className="nav-l">{i.label}</span>
             </Link>
           ))}
         </div>

@@ -18,6 +18,7 @@ const P = {
   ring: 'M12 19a7 7 0 1 0 0-14 7 7 0 0 0 0 14z',
   pin: 'M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
   out: 'M9 4H5v16h4M16 8l4 4-4 4M20 12H9',
+  panel: 'M3 4h18v16H3zM15 4v16',
 } as const;
 
 export type IconName = keyof typeof P;

@@ -141,3 +141,24 @@ dt{font-size:12px;color:var(--tx2)}dd{margin:0;font-weight:500;overflow-wrap:any
 .late-t{color:var(--bad);font-weight:600}
 @media (max-width:900px){.split{grid-template-columns:1fr}.sb{flex-basis:100%;max-width:none;min-height:0}.nav{flex-direction:row;overflow-x:auto;gap:16px;padding-bottom:8px}.nav-g{flex-direction:row;align-items:center;gap:4px;flex:none}.nav-t{display:none}.sb-f{display:none}.brand{padding:12px 16px 4px}}
 .t-ord{min-width:700px}.t-ord .tr{grid-template-columns:1fr 1.2fr 1.3fr 1fr 1fr 110px}
+/* Collapsible sidebar (desktop) */
+.sb{transition:flex-basis .2s,max-width .2s}
+html[data-nav=collapsed] .sb{flex-basis:64px;max-width:64px}
+html[data-nav=collapsed] .brand{justify-content:center;padding-inline:0}
+html[data-nav=collapsed] .brand-t,html[data-nav=collapsed] .nav-t,html[data-nav=collapsed] .nav-l{display:none}
+html[data-nav=collapsed] .nav{padding-inline:8px}
+html[data-nav=collapsed] .nav-i{justify-content:center;padding:0}
+html[data-nav=collapsed] .sb-f{padding-inline:8px}
+.sb-f .btn{gap:8px}
+@media (max-width:900px){
+  .nav-toggle{display:none}
+  html[data-nav=collapsed] .sb{flex-basis:100%;max-width:none}
+  html[data-nav=collapsed] .brand-t,html[data-nav=collapsed] .nav-l{display:revert}
+  html[data-nav=collapsed] .nav-i{justify-content:flex-start;padding:0 12px}
+}
+/* Installed-app / touch ergonomics */
+.topbar{padding-top:max(8px,env(safe-area-inset-top))}
+.content{padding-bottom:max(40px,env(safe-area-inset-bottom))}
+@media (pointer:coarse){.btn,.in,.segb,.nav-i{min-height:44px;height:auto}.btn-i{width:44px}.btn{min-height:44px}.in{height:44px}textarea.in{height:auto}}
+@media (max-width:640px){h1{font-size:22px}.card-h,.li,.fbar,.tr{padding-inline:16px}.pad{padding:16px}}
+@media (display-mode:standalone){body{overscroll-behavior-y:none}}
