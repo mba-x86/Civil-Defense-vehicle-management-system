@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { Field, FormShell } from '@/components/FormShell';
+import { VehiclePicker, type PickVehicle } from '@/components/VehiclePicker';
 import { startMaintenance } from '@/lib/actions';
 import { KIND_LABEL, PRIORITY_LABEL } from '@/lib/domain';
 import { getFleet } from '@/lib/queries';
@@ -8,7 +9,12 @@ export const metadata = { title: 'إرسال مركبة للصيانة' };
 
 export default async function SendToMaintenance({ searchParams }: { searchParams: Promise<{ vehicle?: string }> }) {
   const { vehicle } = await searchParams;
-  const eligible = (await getFleet()).filter(v => v.status !== 'maintenance');
+  const fleet = await getFleet();
+  const eligible = fleet.filter(v => v.status !== 'maintenance');
+  const picks: PickVehicle[] = eligible.map(v => ({
+    id: v.id, code: v.code, plate: v.plate, type: v.vehicle_types?.name ?? '', station: v.stations?.name ?? '',
+    stationId: v.station_id, status: v.status as PickVehicle['status'],
+  }));
   const opts = (o: Record<string, string>) => Object.entries(o).map(([value, label]) => ({ value, label }));
   return (
     <>
@@ -19,7 +25,7 @@ export default async function SendToMaintenance({ searchParams }: { searchParams
         ) : (
           <FormShell action={startMaintenance} submitLabel="إرسال للصيانة" cancelHref="/maintenance">
             <section className="card pad stack">
-              <Field name="vehicle_id" label="المركبة" required initial={vehicle} options={eligible.map(v => ({ value: v.id, label: `${v.code} · ${v.vehicle_types?.name ?? ''} · ${v.stations?.name ?? ''}` }))} />
+              <VehiclePicker name="vehicle_id" vehicles={picks} initial={vehicle} busy={fleet.length - eligible.length} />
               <div className="grid">
                 <Field name="kind" label="نوع الصيانة" required initial="corrective" options={opts(KIND_LABEL)} />
                 <Field name="priority" label="الأولوية" required initial="normal" options={opts(PRIORITY_LABEL)} />

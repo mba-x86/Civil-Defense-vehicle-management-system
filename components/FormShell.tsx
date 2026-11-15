@@ -5,6 +5,8 @@ import { toAsciiDigits } from '@/lib/schemas';
 import type { FormState } from '@/lib/types';
 
 const Ctx = createContext<FormState>(undefined);
+/** Error and last submitted value for a field, for custom inputs rendered inside FormShell. */
+export const useFieldState = (name: string) => { const s = useContext(Ctx); return { error: s?.fieldErrors?.[name], value: s?.values?.[name] }; };
 
 export function FormShell({ action, children, submitLabel, cancelHref, onCancel, onDone, id }: {
   action: (s: FormState, fd: FormData) => Promise<FormState>;
