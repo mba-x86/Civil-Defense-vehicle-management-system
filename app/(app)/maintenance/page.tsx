@@ -68,7 +68,7 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
                   <input type="hidden" name="order_id" value={o.id} />
                   <label className="xs" htmlFor={`ns-${o.id}`}>موعد الصيانة القادمة (اختياري)</label>
                   <input id={`ns-${o.id}`} name="next_service" type="date" dir="ltr" className="in" style={{ width: 160 }} />
-                  <ConfirmButton className="btn btn-p" label="إنهاء الصيانة" confirmText="ستعود المركبة «جاهزة»." confirmLabel="تأكيد الإنهاء" />
+                  <ConfirmButton className="btn btn-p" label="إنهاء الصيانة" title={`إنهاء صيانة ${o.vehicles?.code ?? ''}؟`} confirmText="ستعود المركبة إلى حالة «جاهزة» ويُغلق أمر الصيانة." confirmLabel="إنهاء الصيانة" />
                 </form>
               )}
             </div>
@@ -87,7 +87,7 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
                   <span className="sub">{o.description}</span>
                   <span className="xs"><bdi>{formatDate(o.started_at)}</bdi> ← <bdi>{formatDate(o.finished_at)}</bdi></span>
                 </div>
-                <form action={reopenMaintenance}><input type="hidden" name="order_id" value={o.id} /><ConfirmButton className="btn btn-t" label="إعادة فتح" confirmText="إعادة المركبة للصيانة؟" confirmLabel="تأكيد" /></form>
+                <form action={reopenMaintenance}><input type="hidden" name="order_id" value={o.id} /><ConfirmButton className="btn btn-t" label="إعادة فتح" title="إعادة فتح أمر الصيانة؟" confirmText="ستعود المركبة إلى حالة «في الصيانة»." confirmLabel="إعادة فتح" /></form>
               </li>
             ))}
           </ul>

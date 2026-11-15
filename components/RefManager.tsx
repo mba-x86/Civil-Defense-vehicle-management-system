@@ -48,7 +48,7 @@ export function RefManager({ title, singular, icon, cols, rows, counts, error, s
                   <form action={remove}><input type="hidden" name="id" value={r.id} />
                     {n > 0
                       ? <span className="btn btn-s btn-sm" aria-disabled="true" title="مرتبط بمركبات">حذف</span>
-                      : <ConfirmButton className="btn btn-s btn-sm" label="حذف" confirmText="حذف نهائي؟" confirmLabel="تأكيد" />}
+                      : <ConfirmButton className="btn btn-s btn-sm" label="حذف" danger title={`حذف «${String(r.name)}»؟`} confirmText="سيُحذف السجل نهائياً." confirmLabel="حذف نهائي" />}
                   </form>
                 </li>
               );
