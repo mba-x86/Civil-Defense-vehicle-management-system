@@ -51,7 +51,7 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
             </ol>
             <div className="stagebar">
               <div className="acts" style={{ justifyContent: 'space-between' }}><strong>{STAGES[o.stage - 1]}</strong><span className="xs">المرحلة {o.stage} من 5</span></div>
-              <span className="segs" role="img" aria-label={`المرحلة ${o.stage} من 5`}>{STAGES.map((_, i) => <span key={i} className="sg" style={{ background: i < o.stage ? 'var(--warn-f)' : undefined, height: 8 }} />)}</span>
+              <span className="segs" role="img" aria-label={`المرحلة ${o.stage} من 5`}>{STAGES.map((_, i) => <span key={i} className={`sg${i < o.stage ? ' on' : ''}`} style={{ height: 8 }} />)}</span>
             </div>
             <dl className="meta">
               <div><dt>بدأت</dt><dd><bdi>{formatDate(o.started_at)}</bdi> · {plural(daysInWorkshop(o.started_at))}</dd></div>

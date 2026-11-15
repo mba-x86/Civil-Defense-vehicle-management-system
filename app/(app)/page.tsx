@@ -1,110 +1,159 @@
 import Link from 'next/link';
 import { Badge } from '@/components/Badge';
-import { Icon } from '@/components/Icon';
+import { Icon, type IconName } from '@/components/Icon';
 import { STAGES, buildAlerts, daysInWorkshop, formatDate, plural, todayISO } from '@/lib/domain';
 import { getFleet, getOpenOrders, getStations } from '@/lib/queries';
 
 export const metadata = { title: 'لوحة التحكم' };
 
+const ST = { ready: 'var(--st-ready)', maintenance: 'var(--st-maint)', out_of_service: 'var(--st-out)' } as const;
+
+/** Readiness ring: one circle per status, offset along the circumference. */
+function Ring({ parts, total, label }: { parts: { v: number; c: string }[]; total: number; label: string }) {
+  const r = 52, C = 2 * Math.PI * r;
+  let acc = 0;
+  return (
+    <svg className="ring" viewBox="0 0 128 128" role="img" aria-label={label}>
+      <circle cx="64" cy="64" r={r} fill="none" stroke="var(--bd)" strokeWidth="14" />
+      {total > 0 && parts.filter(p => p.v > 0).map((p, i) => {
+        const len = (p.v / total) * C, off = acc; acc += len;
+        return <circle key={i} cx="64" cy="64" r={r} fill="none" stroke={p.c} strokeWidth="14"
+          strokeDasharray={`${Math.max(len - 2, 0)} ${C}`} strokeDashoffset={-off} transform="rotate(-90 64 64)" />;
+      })}
+    </svg>
+  );
+}
+
 export default async function Dashboard() {
   const [fleet, orders, stations] = await Promise.all([getFleet(), getOpenOrders(), getStations()]);
   const today = todayISO();
   const alerts = buildAlerts(fleet, today);
-  const n = (s: string) => fleet.filter(v => v.status === s).length;
+  const critical = alerts.filter(a => a.level === 'expired').length;
   const total = fleet.length;
-  const ready = n('ready'), maint = n('maintenance'), out = n('out_of_service');
-  const pct = (x: number) => (total ? Math.round((x / total) * 100) : 0);
+  const count = (s: keyof typeof ST) => fleet.filter(v => v.status === s).length;
+  const ready = count('ready'), maint = count('maintenance'), out = count('out_of_service');
+  const pct = (x: number, of = total) => (of ? Math.round((x / of) * 100) : 0);
+  const late = orders.filter(o => o.expected_date && o.expected_date < today).length;
 
-  const kpis = [
-    { label: 'إجمالي المركبات', v: total, href: '/vehicles', icon: 'truck' as const, bg: '#E4ECFD', fg: 'var(--info)' },
-    { label: 'جاهزة للخدمة', v: ready, href: '/vehicles?status=ready', icon: 'check' as const, bg: '#E3F5EC', fg: 'var(--ok)' },
-    { label: 'في الصيانة', v: maint, href: '/maintenance', icon: 'wrench' as const, bg: '#FBF0D5', fg: 'var(--warn)' },
-    { label: 'خارج الخدمة', v: out, href: '/vehicles?status=out_of_service', icon: 'ban' as const, bg: '#FBE6E8', fg: 'var(--bad)' },
-    { label: 'تنبيهات مفتوحة', v: alerts.length, href: '#alerts', icon: 'bell' as const, bg: '#FBE6E8', fg: 'var(--bad)' },
+  const kpis: { label: string; v: number; sub: string; href: string; icon: IconName; tone: string }[] = [
+    { label: 'إجمالي المركبات', v: total, sub: `في ${stations.length} مراكز`, href: '/vehicles', icon: 'truck', tone: 'info' },
+    { label: 'جاهزة للخدمة', v: ready, sub: `${pct(ready)}% من الأسطول`, href: '/vehicles?status=ready', icon: 'check', tone: 'ok' },
+    { label: 'في الصيانة', v: maint, sub: late ? `${late} متأخرة عن الموعد` : 'لا تأخير', href: '/maintenance', icon: 'wrench', tone: 'warn' },
+    { label: 'خارج الخدمة', v: out, sub: `${pct(out)}% من الأسطول`, href: '/vehicles?status=out_of_service', icon: 'ban', tone: 'bad' },
   ];
+
+  const byStation = stations.map(st => {
+    const vs = fleet.filter(v => v.station_id === st.id);
+    const c = (s: keyof typeof ST) => vs.filter(v => v.status === s).length;
+    return { id: st.id, name: st.name, n: vs.length, r: c('ready'), m: c('maintenance'), o: c('out_of_service') };
+  }).sort((a, b) => pct(a.r, a.n) - pct(b.r, b.n) || b.n - a.n);
 
   return (
     <>
       <div className="ph">
         <div>
           <h1>لوحة التحكم</h1>
-          <p className="sub">جاهزية الأسطول وتنبيهات الوثائق والصيانة · <bdi>{formatDate(today)}</bdi></p>
+          <p className="sub"><bdi>{formatDate(today)}</bdi></p>
         </div>
         <div className="acts">
           <Link className="btn btn-s" href="/vehicles/new"><Icon name="plus" />إضافة مركبة</Link>
-          <Link className="btn btn-p" href="/maintenance/new"><Icon name="wrench" />إرسال مركبة للصيانة</Link>
+          <Link className="btn btn-p" href="/maintenance/new"><Icon name="wrench" />إرسال للصيانة</Link>
         </div>
       </div>
 
       <section className="kpis" aria-label="مؤشرات الأسطول">
         {kpis.map(k => (
-          <Link key={k.label} href={k.href} className="card kpi">
-            <span className="kpi-l"><span className="kpi-ic" style={{ background: k.bg, color: k.fg }}><Icon name={k.icon} size={16} /></span>{k.label}</span>
-            <span className="kpi-v">{k.v}</span>
+          <Link key={k.label} href={k.href} className={`card kpi t-${k.tone}`}>
+            <span className="kpi-ic"><Icon name={k.icon} size={18} /></span>
+            <span className="kpi-b">
+              <span className="kpi-l">{k.label}</span>
+              <span className="kpi-v">{k.v}</span>
+              <span className="kpi-s">{k.sub}</span>
+            </span>
           </Link>
         ))}
       </section>
 
-      {total > 0 && (
-        <section className="card pad stack" aria-label="جاهزية الأسطول">
-          <div className="acts" style={{ justifyContent: 'space-between' }}>
-            <h2>جاهزية الأسطول</h2><strong>{pct(ready)}%</strong>
-          </div>
-          <div className="segbar" role="img" aria-label={`${ready} جاهزة، ${maint} في الصيانة، ${out} خارج الخدمة`}>
-            {ready > 0 && <span style={{ flex: ready, background: 'var(--ok)' }} />}
-            {maint > 0 && <span style={{ flex: maint, background: '#BF8300' }} />}
-            {out > 0 && <span style={{ flex: out, background: 'var(--bad)' }} />}
-          </div>
-          <ul className="legend">
-            <li><span className="sw" style={{ background: 'var(--ok)' }} />جاهزة <strong>{ready}</strong></li>
-            <li><span className="sw" style={{ background: '#BF8300' }} />في الصيانة <strong>{maint}</strong></li>
-            <li><span className="sw" style={{ background: 'var(--bad)' }} />خارج الخدمة <strong>{out}</strong></li>
-          </ul>
-        </section>
-      )}
-
-      <div className="row">
-        <section id="alerts" className="card" style={{ flex: '1 1 420px' }} aria-labelledby="h-alerts">
-          <div className="card-h"><h2 id="h-alerts">التنبيهات</h2><Badge cls={alerts.length ? 'b-bad' : 'b-ok'}>{alerts.length} مفتوحة</Badge></div>
-          {alerts.length === 0 ? (
-            <div className="empty"><Icon name="check" size={28} /><strong>لا توجد تنبيهات</strong><span className="xs">الوثائق سارية ولا صيانة متأخرة.</span></div>
+      <div className="dash">
+        <section className="card panel d-ready" aria-labelledby="h-ready">
+          <div className="card-h"><h2 id="h-ready">الجاهزية</h2><Link href="/stations" className="xs">المراكز</Link></div>
+          {total === 0 ? (
+            <p className="empty-s"><Icon name="truck" size={18} />لا مركبات بعد. <Link href="/vehicles/new">أضف مركبة</Link></p>
           ) : (
-            <ul className="list">
-              {alerts.slice(0, 10).map(a => (
-                <li key={a.vehicleId + a.kind} className="li">
-                  <div className="li-m">
-                    <Link className="li-t" href={`/vehicles/${a.vehicleId}`}><bdi>{a.code}</bdi></Link>
-                    <span className="sub">{a.text}</span>
-                  </div>
-                  <Badge cls={a.level === 'expired' ? 'b-bad' : 'b-warn'} icon={a.level === 'expired' ? 'ban' : 'clock'}>{a.level === 'expired' ? 'حرج' : 'قريباً'}</Badge>
+            <>
+              <div className="ready-top">
+                <div className="ring-w">
+                  <Ring total={total} label={`${ready} جاهزة، ${maint} في الصيانة، ${out} خارج الخدمة`}
+                    parts={[{ v: ready, c: ST.ready }, { v: maint, c: ST.maintenance }, { v: out, c: ST.out_of_service }]} />
+                  <span className="ring-v"><strong>{pct(ready)}%</strong><span className="xs">جاهزية</span></span>
+                </div>
+                <ul className="legend-v">
+                  <li><span className="dot" style={{ background: ST.ready }} />جاهزة<strong>{ready}</strong></li>
+                  <li><span className="dot" style={{ background: ST.maintenance }} />في الصيانة<strong>{maint}</strong></li>
+                  <li><span className="dot" style={{ background: ST.out_of_service }} />خارج الخدمة<strong>{out}</strong></li>
+                </ul>
+              </div>
+              <ul className="stn" aria-label="الجاهزية حسب المركز">
+                {byStation.map(s => (
+                  <li key={s.id}>
+                    <span className="stn-n" title={s.name}>{s.name.replace(/^مركز\s+/, '')}</span>
+                    <span className="sbar" role="img" aria-label={`${s.r} جاهزة، ${s.m} في الصيانة، ${s.o} خارج الخدمة من ${s.n}`}>
+                      {s.n === 0 ? null : <>
+                        <span style={{ flex: s.r, background: ST.ready }} />
+                        <span style={{ flex: s.m, background: ST.maintenance }} />
+                        <span style={{ flex: s.o, background: ST.out_of_service }} />
+                      </>}
+                    </span>
+                    <span className="stn-v">{s.n ? <><strong>{s.r}</strong>/{s.n}</> : '—'}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </section>
+
+        <section id="alerts" className="card panel d-alerts" aria-labelledby="h-alerts">
+          <div className="card-h">
+            <h2 id="h-alerts">التنبيهات</h2>
+            <span className="acts">{critical > 0 && <Badge cls="b-bad">{critical} حرجة</Badge>}<Badge cls="b-neu">{alerts.length}</Badge></span>
+          </div>
+          {alerts.length === 0 ? (
+            <p className="empty-s"><Icon name="check" size={18} />كل الوثائق سارية ولا صيانة متأخرة.</p>
+          ) : (
+            <ul className="list scroll-y">
+              {alerts.map(a => (
+                <li key={a.vehicleId + a.kind}>
+                  <Link className="li li-c" href={`/vehicles/${a.vehicleId}`}>
+                    <span className={`sdot ${a.level === 'expired' ? 's-bad' : 's-warn'}`} aria-label={a.level === 'expired' ? 'حرج' : 'قريباً'} />
+                    <bdi className="code">{a.code}</bdi>
+                    <span className="li-x">{a.text}</span>
+                  </Link>
                 </li>
               ))}
             </ul>
           )}
-          {alerts.length > 10 && <div className="pager"><span className="sub">يُعرض 10 من {alerts.length}</span></div>}
         </section>
 
-        <section className="card" style={{ flex: '1 1 420px' }} aria-labelledby="h-maint">
-          <div className="card-h"><h2 id="h-maint">قيد الصيانة</h2><Link href="/maintenance">عرض الكل</Link></div>
+        <section className="card panel d-maint" aria-labelledby="h-maint">
+          <div className="card-h"><h2 id="h-maint">قيد الصيانة</h2><Link href="/maintenance" className="xs">عرض الكل</Link></div>
           {orders.length === 0 ? (
-            <div className="empty"><Icon name="wrench" size={28} /><strong>لا مركبات في الصيانة</strong></div>
+            <p className="empty-s"><Icon name="wrench" size={18} />لا مركبات في الصيانة حالياً.</p>
           ) : (
-            <ul className="list">
-              {orders.slice(0, 8).map(o => {
-                const late = !!o.expected_date && o.expected_date < today;
+            <ul className="list scroll-y">
+              {orders.map(o => {
+                const isLate = !!o.expected_date && o.expected_date < today;
                 return (
-                  <li key={o.id} className="li">
-                    <div className="li-m">
-                      <Link className="li-t" href={`/vehicles/${o.vehicle_id}`}><bdi>{o.vehicles?.code}</bdi></Link>
-                      <span className="sub">{STAGES[o.stage - 1]} · منذ {plural(daysInWorkshop(o.started_at))}</span>
-                      <div className="mini">
+                  <li key={o.id}>
+                    <Link className="li li-c" href="/maintenance">
+                      <bdi className="code">{o.vehicles?.code}</bdi>
+                      <span className="li-x">
+                        <span className="li-l">{STAGES[o.stage - 1]}</span>
                         <span className="segs" role="img" aria-label={`المرحلة ${o.stage} من 5`}>
-                          {STAGES.map((_, i) => <span key={i} className="sg" style={{ background: i < o.stage ? '#BF8300' : 'var(--bd)' }} />)}
+                          {STAGES.map((_, i) => <span key={i} className={`sg${i < o.stage ? ' on' : ''}`} />)}
                         </span>
-                        {late && <span className="late-t xs">متأخرة عن الموعد</span>}
-                      </div>
-                    </div>
-                    <Link className="btn btn-s" href="/maintenance">متابعة</Link>
+                      </span>
+                      {isLate ? <Badge cls="b-bad">متأخرة</Badge> : <span className="xs nw">{plural(daysInWorkshop(o.started_at))}</span>}
+                    </Link>
                   </li>
                 );
               })}
@@ -112,27 +161,6 @@ export default async function Dashboard() {
           )}
         </section>
       </div>
-
-      <section className="card" aria-labelledby="h-st">
-        <div className="card-h"><h2 id="h-st">الجاهزية حسب المركز</h2><Link href="/stations">إدارة المراكز</Link></div>
-        {stations.length === 0 ? (
-          <div className="empty"><Icon name="pin" size={28} /><strong>لم تُضف مراكز بعد</strong><Link className="btn btn-p" href="/stations">إضافة مركز</Link></div>
-        ) : (
-          <ul className="list">
-            {stations.map(st => {
-              const vs = fleet.filter(v => v.station_id === st.id);
-              const r = vs.filter(v => v.status === 'ready').length;
-              const p = vs.length ? Math.round((r / vs.length) * 100) : 0;
-              return (
-                <li key={st.id} className="li">
-                  <div className="li-m"><span className="li-t">{st.name}</span><span className="xs">{r} جاهزة من {vs.length} مركبة</span></div>
-                  {vs.length > 0 ? <><span className="bar"><span style={{ width: `${p}%`, background: p >= 70 ? 'var(--ok-f)' : p >= 40 ? 'var(--warn-f)' : 'var(--bad)' }} /></span><span className="xs" style={{ minWidth: 34, textAlign: 'end' }}>{p}%</span></> : <span className="xs">—</span>}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
     </>
   );
 }
