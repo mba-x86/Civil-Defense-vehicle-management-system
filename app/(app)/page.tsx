@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { Badge } from '@/components/Badge';
 import { Icon, type IconName } from '@/components/Icon';
-import { STAGES, buildAlerts, daysInWorkshop, formatDate, plural, todayISO } from '@/lib/domain';
+import { STAGES, buildAlerts, groupAlerts, daysInWorkshop, formatDate, plural, todayISO } from '@/lib/domain';
 import { getFleet, getOpenOrders, getStations } from '@/lib/queries';
 
 export const metadata = { title: 'لوحة التحكم' };
@@ -28,7 +28,8 @@ export default async function Dashboard() {
   const [fleet, orders, stations] = await Promise.all([getFleet(), getOpenOrders(), getStations()]);
   const today = todayISO();
   const alerts = buildAlerts(fleet, today);
-  const critical = alerts.filter(a => a.level === 'expired').length;
+  const groups = groupAlerts(alerts);
+  const critical = groups.filter(g => g.level === 'expired').length;
   const total = fleet.length;
   const count = (s: keyof typeof ST) => fleet.filter(v => v.status === s).length;
   const ready = count('ready'), maint = count('maintenance'), out = count('out_of_service');
@@ -115,18 +116,20 @@ export default async function Dashboard() {
         <section id="alerts" className="card panel d-alerts" aria-labelledby="h-alerts">
           <div className="card-h">
             <h2 id="h-alerts">التنبيهات</h2>
-            <span className="acts">{critical > 0 && <Badge cls="b-bad">{critical} حرجة</Badge>}<Badge cls="b-neu">{alerts.length}</Badge></span>
+            <span className="acts">{critical > 0 && <Badge cls="b-bad">{critical} حرجة</Badge>}<Badge cls="b-neu">{groups.length} {groups.length === 1 ? 'مركبة' : 'مركبات'}</Badge></span>
           </div>
-          {alerts.length === 0 ? (
+          {groups.length === 0 ? (
             <p className="empty-s"><Icon name="check" size={18} />كل الوثائق سارية ولا صيانة متأخرة.</p>
           ) : (
             <ul className="list scroll-y">
-              {alerts.map(a => (
-                <li key={a.vehicleId + a.kind}>
-                  <Link className="li li-c" href={`/vehicles/${a.vehicleId}`}>
-                    <span className={`sdot ${a.level === 'expired' ? 's-bad' : 's-warn'}`} aria-label={a.level === 'expired' ? 'حرج' : 'قريباً'} />
-                    <bdi className="code">{a.code}</bdi>
-                    <span className="li-x">{a.text}</span>
+              {groups.map(g => (
+                <li key={g.vehicleId}>
+                  <Link className="li li-c al" href={`/vehicles/${g.vehicleId}`}>
+                    <span className={`sdot ${g.level === 'expired' ? 's-bad' : 's-warn'}`} aria-label={g.level === 'expired' ? 'حرج' : 'قريباً'} />
+                    <bdi className="code">{g.code}</bdi>
+                    <span className="al-chips">
+                      {g.items.map(i => <span key={i.kind} className={`al-chip ${i.level === 'expired' ? 'b-bad' : 'b-warn'}`} title={i.text}>{i.short}</span>)}
+                    </span>
                   </Link>
                 </li>
               ))}

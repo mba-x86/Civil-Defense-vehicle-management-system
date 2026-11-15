@@ -81,3 +81,21 @@ export function buildAlerts(vehicles: AlertInput[], today: string): Alert[] {
 export function daysInWorkshop(startedAt: string, now: Date = new Date()): number {
   return Math.max(0, Math.floor((now.getTime() - Date.parse(startedAt)) / 86_400_000));
 }
+
+export type AlertGroup = { vehicleId: string; code: string; level: 'expired' | 'soon'; items: (Alert & { short: string })[] };
+const SHORT_LABEL: Record<AlertKind, string> = { insurance: 'التأمين', license: 'الترخيص', service: 'الصيانة' };
+
+/** One entry per vehicle: worst level first, then the soonest deadline. Items inside follow the same order. */
+export function groupAlerts(alerts: Alert[]): AlertGroup[] {
+  const by = new Map<string, AlertGroup>();
+  for (const a of alerts) {
+    const g = by.get(a.vehicleId) ?? { vehicleId: a.vehicleId, code: a.code, level: a.level, items: [] };
+    const when = a.level === 'expired' ? (a.kind === 'service' ? 'متأخرة' : 'منتهٍ') : a.days === 0 ? 'اليوم' : plural(a.days);
+    g.items.push({ ...a, short: `${SHORT_LABEL[a.kind]}: ${when}` });
+    if (a.level === 'expired') g.level = 'expired';
+    by.set(a.vehicleId, g);
+  }
+  const rank = (x: { level: string; days: number }) => (x.level === 'expired' ? -100000 : 0) + x.days;
+  for (const g of by.values()) g.items.sort((a, b) => rank(a) - rank(b));
+  return [...by.values()].sort((a, b) => rank(a.items[0]) - rank(b.items[0]));
+}

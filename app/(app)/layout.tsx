@@ -5,11 +5,11 @@ import { Nav } from '@/components/Nav';
 import { NavToggle } from '@/components/NavToggle';
 import { TabBar } from '@/components/TabBar';
 import { signOut } from '@/lib/actions';
-import { buildAlerts, todayISO } from '@/lib/domain';
+import { buildAlerts, groupAlerts, todayISO } from '@/lib/domain';
 import { getFleet } from '@/lib/queries';
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const alerts = buildAlerts(await getFleet(), todayISO());
+  const alerts = groupAlerts(buildAlerts(await getFleet(), todayISO()));
   const critical = alerts.filter(a => a.level === 'expired').length;
   return (
     <div className="app">
@@ -26,7 +26,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <NavToggle />
           <span className="mbrand"><span className="brand-m" aria-hidden="true"><Icon name="shield" size={18} /></span>الدفاع المدني</span>
           <span className="grow" />
-          <Link className="btn btn-s" href="/#alerts" aria-label={`التنبيهات: ${alerts.length} مفتوحة، منها ${critical} حرجة`}>
+          <Link className="btn btn-s" href="/#alerts" aria-label={`مركبات تحتاج انتباه: ${alerts.length}، منها ${critical} حرجة`}>
             <Icon name="bell" /><span>{alerts.length}</span>
             {critical > 0 && <Badge cls="b-bad">{critical} حرجة</Badge>}
           </Link>

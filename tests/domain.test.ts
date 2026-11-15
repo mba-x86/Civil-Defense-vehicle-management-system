@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildAlerts, daysUntil, docLevel, docNote, formatDate, plural, todayISO } from '@/lib/domain';
+import { buildAlerts, groupAlerts, daysUntil, docLevel, docNote, formatDate, plural, todayISO } from '@/lib/domain';
 import { toAsciiDigits, vehicleSchema } from '@/lib/schemas';
 
 describe('dates', () => {
@@ -60,5 +60,15 @@ describe('numeric input', () => {
     expect(vehicleSchema.shape.mileage_km.safeParse('١٢٠٠٠٠').success).toBe(true);
     expect(vehicleSchema.shape.year.safeParse('').success).toBe(true);
     expect(vehicleSchema.shape.year.safeParse('1800').success).toBe(false);
+  });
+});
+
+describe('groupAlerts', () => {
+  it('collapses alerts per vehicle, worst vehicle first', () => {
+    const a = (id: string, kind: 'insurance' | 'license' | 'service', level: 'expired' | 'soon', days: number) => ({ vehicleId: id, code: id, kind, level, days, text: '' });
+    const g = groupAlerts([a('A', 'insurance', 'soon', 17), a('A', 'license', 'soon', 24), a('B', 'license', 'expired', -3), a('A', 'service', 'soon', 26)]);
+    expect(g.map(x => x.vehicleId)).toEqual(['B', 'A']);
+    expect(g[1].items.map(i => i.short)).toEqual(['التأمين: 17 يوماً', 'الترخيص: 24 يوماً', 'الصيانة: 26 يوماً']);
+    expect(g[0].items[0].short).toBe('الترخيص: منتهٍ');
   });
 });
