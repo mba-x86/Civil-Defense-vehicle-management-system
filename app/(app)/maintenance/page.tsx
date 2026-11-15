@@ -1,9 +1,9 @@
 import Link from 'next/link';
-import { Badge } from '@/components/Badge';
 import { ConfirmButton } from '@/components/ConfirmButton';
 import { Icon } from '@/components/Icon';
-import { finishMaintenance, reopenMaintenance, setStage } from '@/lib/actions';
-import { KIND_LABEL, PRIORITY_LABEL, STAGES, daysInWorkshop, formatDate, plural, todayISO } from '@/lib/domain';
+import { MaintenanceCard } from '@/components/maintenance/MaintenanceCard';
+import { reopenMaintenance } from '@/lib/actions';
+import { KIND_LABEL, formatDate, todayISO } from '@/lib/domain';
 import { getOpenOrders, getRecentFinished } from '@/lib/queries';
 
 export const metadata = { title: 'الصيانة الجارية' };
@@ -21,60 +21,10 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
       {error && <div role="alert" className="callout c-bad"><div><h3>{error}</h3></div></div>}
 
       {open.length === 0 ? (
-        <div className="card empty"><Icon name="wrench" size={28} /><strong>لا مركبات في الصيانة حالياً</strong></div>
-      ) : open.map(o => {
-        const late = !!o.expected_date && o.expected_date < today;
-        const atEnd = o.stage === 5;
-        return (
-          <article key={o.id} className={`card pad jb job${late ? ' late' : ''}`} aria-labelledby={`o-${o.id}`}>
-            <div className="ph">
-              <div>
-                <h2 id={`o-${o.id}`}><Link href={`/vehicles/${o.vehicle_id}`}><bdi>{o.vehicles?.code}</bdi></Link> <span className="sub">· {o.vehicles?.vehicle_types?.name} · {o.vehicles?.stations?.name}</span></h2>
-                <p className="sub">{o.description}</p>
-              </div>
-              <div className="acts">
-                <Badge cls="b-info">{KIND_LABEL[o.kind]}</Badge>
-                {o.priority !== 'normal' && <Badge cls={o.priority === 'urgent' ? 'b-bad' : 'b-warn'}>{PRIORITY_LABEL[o.priority]}</Badge>}
-                {late && <Badge cls="b-bad" icon="clock">متأخرة</Badge>}
-              </div>
-            </div>
-            <ol className="steps" aria-label="مراحل الصيانة">
-              {STAGES.map((label, i) => {
-                const n = i + 1, k = n < o.stage ? 'done' : n === o.stage ? 'cur' : 'next';
-                return (
-                  <li key={label} className={`step ${k}`} aria-current={k === 'cur' ? 'step' : undefined}>
-                    <span className="step-h"><Icon name={k === 'done' ? 'check' : k === 'cur' ? 'dot' : 'ring'} size={16} />{label}</span>
-                    <span className="xs">{k === 'done' ? 'مكتملة' : k === 'cur' ? 'المرحلة الحالية' : 'قادمة'}</span>
-                  </li>
-                );
-              })}
-            </ol>
-            <div className="stagebar">
-              <div className="acts" style={{ justifyContent: 'space-between' }}><strong>{STAGES[o.stage - 1]}</strong><span className="xs">المرحلة {o.stage} من 5</span></div>
-              <span className="segs" role="img" aria-label={`المرحلة ${o.stage} من 5`}>{STAGES.map((_, i) => <span key={i} className={`sg${i < o.stage ? ' on' : ''}`} style={{ height: 8 }} />)}</span>
-            </div>
-            <dl className="meta">
-              <div><dt>بدأت</dt><dd><bdi>{formatDate(o.started_at)}</bdi> · {plural(daysInWorkshop(o.started_at))}</dd></div>
-              <div><dt>الموعد المتوقع</dt><dd className={late ? 'late-t' : undefined}><bdi>{formatDate(o.expected_date)}</bdi></dd></div>
-              <div><dt>الورشة</dt><dd>{o.workshop ?? '—'}</dd></div>
-            </dl>
-            <div className="jact">
-              <form action={setStage}><input type="hidden" name="order_id" value={o.id} /><input type="hidden" name="stage" value={o.stage - 1} />
-                <button className="btn btn-s" type="submit" disabled={o.stage === 1}>المرحلة السابقة</button></form>
-              {!atEnd && <form action={setStage}><input type="hidden" name="order_id" value={o.id} /><input type="hidden" name="stage" value={o.stage + 1} />
-                <button className="btn btn-p" type="submit">نقل إلى: {STAGES[o.stage]}</button></form>}
-              {atEnd && (
-                <form action={finishMaintenance} className="jact">
-                  <input type="hidden" name="order_id" value={o.id} />
-                  <label className="xs" htmlFor={`ns-${o.id}`}>موعد الصيانة القادمة (اختياري)</label>
-                  <input id={`ns-${o.id}`} name="next_service" type="date" dir="ltr" className="in" style={{ width: 160 }} />
-                  <ConfirmButton className="btn btn-p" label="إنهاء الصيانة" title={`إنهاء صيانة ${o.vehicles?.code ?? ''}؟`} confirmText="ستعود المركبة إلى حالة «جاهزة» ويُغلق أمر الصيانة." confirmLabel="إنهاء الصيانة" />
-                </form>
-              )}
-            </div>
-          </article>
-        );
-      })}
+        <div className="card empty"><Icon name="wrench" size={28} /><strong>لا مركبات في الصيانة حالياً</strong><Link className="btn btn-p" href="/maintenance/new">إرسال مركبة للصيانة</Link></div>
+      ) : (
+        <div className="mc-list">{open.map(o => <MaintenanceCard key={o.id} o={o} today={today} />)}</div>
+      )}
 
       {finished.length > 0 && (
         <section className="card" aria-labelledby="h-fin">

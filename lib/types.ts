@@ -16,7 +16,7 @@ export type OrderRow = {
   id: string; vehicle_id: string; kind: 'periodic' | 'corrective' | 'emergency';
   priority: 'normal' | 'high' | 'urgent'; description: string; workshop: string | null;
   expected_date: string | null; stage: number; started_at: string; finished_at: string | null;
-  vehicles: { code: string; vehicle_types: { name: string } | null; stations: { name: string } | null } | null;
+  vehicles: { code: string; plate: string | null; vehicle_types: { name: string } | null; stations: { name: string } | null } | null;
 };
 
 export type FormState = { done?: boolean; error?: string; fieldErrors?: Record<string, string>; values?: Record<string, string> } | undefined;

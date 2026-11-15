@@ -3,7 +3,7 @@ import { createClient } from '@/lib/supabase/server';
 import type { OrderRow, Station, VehicleRow, VehicleType } from '@/lib/types';
 
 const VEHICLE_SELECT = '*, vehicle_types(name), stations(name)';
-const ORDER_SELECT = '*, vehicles(code, vehicle_types(name), stations(name))';
+const ORDER_SELECT = '*, vehicles(code, plate, vehicle_types(name), stations(name))';
 
 function check<T>(res: { data: T | null; error: { message: string } | null }, what: string): T {
   if (res.error) throw new Error(`${what}: ${res.error.message}`);
