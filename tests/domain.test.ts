@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildAlerts, daysUntil, docLevel, docNote, formatDate, plural, todayISO } from '@/lib/domain';
+import { toAsciiDigits, vehicleSchema } from '@/lib/schemas';
 
 describe('dates', () => {
   it('daysUntil handles month and DST boundaries exactly', () => {
@@ -45,5 +46,19 @@ describe('buildAlerts', () => {
   });
   it('emits nothing for healthy vehicles', () => {
     expect(buildAlerts([{ ...base, insurance_expiry: '2027-01-01' }], '2026-11-14')).toEqual([]);
+  });
+});
+
+describe('numeric input', () => {
+  it('normalizes Arabic-Indic digits', () => {
+    expect(toAsciiDigits('٢٠١٥')).toBe('2015');
+    expect(toAsciiDigits('۱۲,۵۰۰')).toBe('12500');
+  });
+  it('accepts Arabic-Indic year and mileage', () => {
+    const r = vehicleSchema.shape.year.safeParse('٢٠١٥');
+    expect(r.success && r.data).toBe(2015);
+    expect(vehicleSchema.shape.mileage_km.safeParse('١٢٠٠٠٠').success).toBe(true);
+    expect(vehicleSchema.shape.year.safeParse('').success).toBe(true);
+    expect(vehicleSchema.shape.year.safeParse('1800').success).toBe(false);
   });
 });

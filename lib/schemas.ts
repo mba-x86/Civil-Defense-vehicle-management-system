@@ -4,11 +4,14 @@ const text = (max = 200) => z.string().trim().max(max).transform(v => (v === '' 
 const reqText = (label: string, min = 2, max = 120) =>
   z.string().trim().min(min, `${label} مطلوب`).max(max, `${label} طويل جداً`);
 const date = z.union([z.literal('').transform(() => null), z.iso.date('تاريخ غير صالح')]);
+/** Arabic-Indic / Persian digits → ASCII; drops spaces and thousands separators. */
+export const toAsciiDigits = (v: string) =>
+  v.replace(/[\u0660-\u0669]/g, d => String(d.charCodeAt(0) - 0x660)).replace(/[\u06F0-\u06F9]/g, d => String(d.charCodeAt(0) - 0x6f0)).replace(/[\s,\u066C]/g, '');
 const int = (min: number, max: number, label: string) =>
-  z.union([
+  z.preprocess(v => (typeof v === 'string' ? toAsciiDigits(v.trim()) : v), z.union([
     z.literal('').transform(() => null),
     z.string().regex(/^\d+$/, `${label}: رقم صحيح`).transform(Number).refine(n => n >= min && n <= max, `${label}: خارج المدى`),
-  ]);
+  ]));
 
 export const refSchemas = {
   vehicle_types: z.object({ name: reqText('اسم النوع', 2, 80), description: text(300) }),

@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, useActionState, useContext, useEffect } from 'react';
+import { toAsciiDigits } from '@/lib/schemas';
 import type { FormState } from '@/lib/types';
 
 const Ctx = createContext<FormState>(undefined);
@@ -49,7 +50,11 @@ export function Field({ name, label, required, initial, type = 'text', hint, dir
       ) : rows ? (
         <textarea {...common} rows={rows} placeholder={placeholder} />
       ) : (
-        <input {...common} type={type} dir={dir ?? (type === 'date' || type === 'number' ? 'ltr' : undefined)} placeholder={placeholder} inputMode={type === 'number' ? 'numeric' : undefined} />
+        type === 'number'
+          // text + inputMode: type=number silently rejects Arabic-Indic digits typed on Arabic keyboards.
+          ? <input {...common} type="text" inputMode="numeric" autoComplete="off" dir="ltr" placeholder={placeholder}
+              onInput={e => { const el = e.currentTarget; const v = toAsciiDigits(el.value).replace(/\D/g, ''); if (v !== el.value) el.value = v; }} />
+          : <input {...common} type={type} dir={dir ?? (type === 'date' ? 'ltr' : undefined)} placeholder={placeholder} />
       )}
       {hint && !err && <span className="xs">{hint}</span>}
       {err && <span id={`${eid}-e`} className="err">{err}</span>}
