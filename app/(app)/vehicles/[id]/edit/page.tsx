@@ -11,7 +11,7 @@ export default async function EditVehicle({ params }: { params: Promise<{ id: st
   if (!vehicle) notFound();
   return (
     <>
-      <div className="ph"><div><nav className="crumbs" aria-label="مسار التنقل"><Link href="/vehicles">المركبات</Link><span aria-hidden="true">/</span><Link href={`/vehicles/${vehicle.id}`}><bdi>{vehicle.code}</bdi></Link><span aria-hidden="true">/</span><span>تعديل</span></nav><h1>تعديل <bdi>{vehicle.code}</bdi></h1></div></div>
+      <div className="ph form-wrap"><div><nav className="crumbs" aria-label="مسار التنقل"><Link href="/vehicles">المركبات</Link><span aria-hidden="true">/</span><Link href={`/vehicles/${vehicle.id}`}><bdi>{vehicle.code}</bdi></Link><span aria-hidden="true">/</span><span>تعديل</span></nav><h1>تعديل <bdi>{vehicle.code}</bdi></h1></div></div>
       <div className="form-wrap"><VehicleForm vehicle={vehicle} types={types} stations={stations} /></div>
     </>
   );
