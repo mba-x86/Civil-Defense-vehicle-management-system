@@ -25,4 +25,4 @@ update auth.users set raw_app_meta_data = raw_app_meta_data || '{"role":"admin"}
 ```
 
 ## Deploy (Vercel)
-Import the repo, set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (Supabase → Project Settings → API Keys), deploy.
+Import the repo and deploy. The production Supabase URL and publishable key live in `lib/env.ts` (public values); set `SUPABASE_URL` / `SUPABASE_PUBLISHABLE_KEY` only to point at another project.

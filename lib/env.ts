@@ -1,8 +1,8 @@
-function required(name: string, value: string | undefined): string {
-  if (!value) throw new Error(`Missing environment variable ${name}`);
-  return value;
-}
+// Production Supabase project (CDVMS-EU, Frankfurt). Both values are public by design:
+// the publishable key only grants what RLS allows, and RLS is admin-only.
+const DEFAULT_URL = 'https://gwbffifywvrtprhxxbqh.supabase.co';
+const DEFAULT_KEY = 'sb_publishable_zWZqfwgEx3bzDTxeLyxGZQ_ZjoxzDNz';
 
-export const SUPABASE_URL = () => required('NEXT_PUBLIC_SUPABASE_URL', process.env.NEXT_PUBLIC_SUPABASE_URL);
-export const SUPABASE_KEY = () =>
-  required('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY', process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY);
+// Optional overrides (local dev, another project). Deliberately not NEXT_PUBLIC_*: only server code reads them.
+export const SUPABASE_URL = () => process.env.SUPABASE_URL || DEFAULT_URL;
+export const SUPABASE_KEY = () => process.env.SUPABASE_PUBLISHABLE_KEY || DEFAULT_KEY;
