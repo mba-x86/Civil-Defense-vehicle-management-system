@@ -19,7 +19,7 @@ export default async function SendToMaintenance({ searchParams }: { searchParams
   const opts = (o: Record<string, string>) => Object.entries(o).map(([value, label]) => ({ value, label }));
   return (
     <>
-      <div className="ph form-wrap"><div><nav className="crumbs" aria-label="مسار التنقل"><Link href="/maintenance">الصيانة الجارية</Link><span aria-hidden="true">/</span><span>إرسال للصيانة</span></nav><h1>إرسال مركبة للصيانة</h1></div></div>
+      <div className="ph"><div><nav className="crumbs" aria-label="مسار التنقل"><Link href="/maintenance">الصيانة الجارية</Link><span aria-hidden="true">/</span><span>إرسال للصيانة</span></nav><h1>إرسال مركبة للصيانة</h1></div></div>
       <div className="form-wrap">
         {eligible.length === 0 ? (
           <div className="callout c-warn"><div><h3>لا توجد مركبات متاحة للإرسال</h3><p className="sub">كل المركبات في الصيانة أو لم تُضف مركبات بعد. <Link href="/vehicles/new">إضافة مركبة</Link></p></div></div>

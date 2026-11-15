@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { VehicleForm } from '@/components/VehicleForm';
 import { getStations, getTypes, getVehicle } from '@/lib/queries';
@@ -10,8 +11,8 @@ export default async function EditVehicle({ params }: { params: Promise<{ id: st
   if (!vehicle) notFound();
   return (
     <>
-      <div className="ph"><div><h1>تعديل <bdi>{vehicle.code}</bdi></h1></div></div>
-      <div style={{ maxWidth: 880 }}><VehicleForm vehicle={vehicle} types={types} stations={stations} /></div>
+      <div className="ph"><div><nav className="crumbs" aria-label="مسار التنقل"><Link href="/vehicles">المركبات</Link><span aria-hidden="true">/</span><Link href={`/vehicles/${vehicle.id}`}><bdi>{vehicle.code}</bdi></Link><span aria-hidden="true">/</span><span>تعديل</span></nav><h1>تعديل <bdi>{vehicle.code}</bdi></h1></div></div>
+      <div className="form-wrap"><VehicleForm vehicle={vehicle} types={types} stations={stations} /></div>
     </>
   );
 }

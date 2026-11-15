@@ -1,9 +1,13 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Badge } from '@/components/Badge';
+import { Icon } from '@/components/Icon';
+import { ClampText } from '@/components/ClampText';
 import { ConfirmButton } from '@/components/ConfirmButton';
+import { DetailField } from '@/components/DetailField';
+import { KindBadge, PriorityBadge } from '@/components/StatusBadges';
 import { deleteVehicle } from '@/lib/actions';
-import { KIND_LABEL, LEVEL_BADGE, PRIORITY_LABEL, STAGES, STATUS_META, docLevel, docNote, formatDate, todayISO } from '@/lib/domain';
+import { LEVEL_BADGE, STAGES, STATUS_META, docLevel, docNote, formatDate, todayISO } from '@/lib/domain';
 import { getVehicle, getVehicleOrders } from '@/lib/queries';
 
 export const metadata = { title: 'تفاصيل المركبة' };
@@ -20,16 +24,20 @@ export default async function VehicleDetails({ params, searchParams }: { params:
     { label: 'التأمين', iso: v.insurance_expiry }, { label: 'الترخيص', iso: v.license_expiry }, { label: 'الصيانة القادمة', iso: v.next_service_date },
   ];
   const spec: [string, React.ReactNode][] = [
-    ['النوع', v.vehicle_types?.name], ['المركز', v.stations?.name], ['اللوحة', <bdi key="p">{v.plate ?? '—'}</bdi>], ['الشاصي', <bdi key="v">{v.vin ?? '—'}</bdi>],
-    ['الشركة', v.make ?? '—'], ['الطراز', v.model ?? '—'], ['سنة الصنع', v.year ?? '—'], ['الوقود', v.fuel ?? '—'],
-    ['العداد', v.mileage_km != null ? `${v.mileage_km.toLocaleString('en-US')} كم` : '—'],
+    ['النوع', v.vehicle_types?.name], ['المركز', v.stations?.name], ['اللوحة', v.plate && <bdi dir="ltr">{v.plate}</bdi>],
+    ['رقم الشاصي (VIN)', v.vin && <bdi dir="ltr">{v.vin}</bdi>], ['الشركة المصنعة', v.make], ['الطراز', v.model],
+    ['سنة الصنع', v.year], ['الوقود', v.fuel], ['العداد', v.mileage_km != null ? `${v.mileage_km.toLocaleString('en-US')} كم` : null],
   ];
   return (
     <>
       <nav className="crumbs" aria-label="مسار التنقل"><Link href="/vehicles">المركبات</Link><span>/</span><span aria-current="page"><bdi>{v.code}</bdi></span></nav>
       {error && <div role="alert" className="callout c-bad"><div><h3>{error}</h3></div></div>}
       <div className="ph">
-        <div className="acts"><h1><bdi>{v.code}</bdi></h1><Badge cls={st.badge}>{st.label}</Badge></div>
+        <div>
+          <div className="acts"><h1 className="mc-code"><bdi>{v.code}</bdi></h1><Badge cls={st.badge}>{st.label}</Badge></div>
+          <p className="mc-sub"><span>{v.vehicle_types?.name}</span><span aria-hidden="true">·</span><span>{v.stations?.name}</span>
+            {v.plate && <><span aria-hidden="true">·</span><span>اللوحة <bdi dir="ltr">{v.plate}</bdi></span></>}</p>
+        </div>
         <div className="acts">
           {v.status === 'maintenance'
             ? <Link className="btn btn-s" href="/maintenance">متابعة الصيانة</Link>
@@ -39,21 +47,25 @@ export default async function VehicleDetails({ params, searchParams }: { params:
         </div>
       </div>
 
-      <div className="row">
-        <section className="card pad stack" style={{ flex: '2 1 420px' }} aria-labelledby="h-spec">
-          <h2 id="h-spec">المواصفات</h2>
-          <dl className="meta">{spec.map(([k, val]) => <div key={k}><dt>{k}</dt><dd>{val}</dd></div>)}</dl>
-          {v.equipment && <div><h3>التجهيزات</h3><p className="sub" style={{ whiteSpace: 'pre-wrap' }}>{v.equipment}</p></div>}
-          {v.notes && <div><h3>ملاحظات</h3><p className="sub" style={{ whiteSpace: 'pre-wrap' }}>{v.notes}</p></div>}
+      <div className="split">
+        <section className="card" aria-labelledby="h-spec">
+          <div className="card-h"><h2 id="h-spec">المواصفات</h2></div>
+          <dl className="dfs grid-3 pad">{spec.map(([k, val]) => <DetailField key={k} label={k}>{val}</DetailField>)}</dl>
+          {(v.equipment || v.notes) && (
+            <div className="pad vd-notes">
+              {v.equipment && <div><h3 className="mc-lbl">التجهيزات</h3><ClampText text={v.equipment} lines={3} /></div>}
+              {v.notes && <div><h3 className="mc-lbl">ملاحظات</h3><ClampText text={v.notes} lines={3} /></div>}
+            </div>
+          )}
         </section>
-        <section className="card" style={{ flex: '1 1 320px' }} aria-labelledby="h-docs">
+        <section className="card" aria-labelledby="h-docs">
           <div className="card-h"><h2 id="h-docs">الوثائق</h2></div>
           <ul className="list">
             {docs.map(d => {
               const l = docLevel(d.iso, today);
               return (
                 <li key={d.label} className="li">
-                  <div className="li-m"><span className="li-t">{d.label}</span><span className="xs"><bdi>{formatDate(d.iso)}</bdi></span></div>
+                  <div className="li-m"><span className="li-t">{d.label}</span><span className="xs">{d.iso ? <bdi>{formatDate(d.iso)}</bdi> : 'غير محدد'}</span></div>
                   <Badge cls={LEVEL_BADGE[l.level]}>{d.label === 'الصيانة القادمة' && l.level === 'expired' ? 'متأخرة' : docNote(l.level, l.days)}</Badge>
                 </li>
               );
@@ -64,14 +76,14 @@ export default async function VehicleDetails({ params, searchParams }: { params:
 
       <section className="card" aria-labelledby="h-hist">
         <div className="card-h"><h2 id="h-hist">سجل الصيانة</h2></div>
-        {orders.length === 0 ? <div className="empty"><strong>لا سجل صيانة بعد</strong></div> : (
+        {orders.length === 0 ? <p className="empty-s"><Icon name="wrench" size={18} />لا سجل صيانة بعد.</p> : (
           <ul className="list">
             {orders.map(o => (
-              <li key={o.id} className="li">
+              <li key={o.id} className="li vh">
                 <div className="li-m">
-                  <span className="li-t">{KIND_LABEL[o.kind]} <span className="sub">· {PRIORITY_LABEL[o.priority]}</span></span>
-                  <span className="sub">{o.description}</span>
-                  <span className="xs"><bdi>{formatDate(o.started_at)}</bdi> ← <bdi>{formatDate(o.finished_at)}</bdi>{o.workshop ? ` · ${o.workshop}` : ''}</span>
+                  <span className="vh-h"><KindBadge k={o.kind} /><PriorityBadge p={o.priority} />
+                    <span className="xs"><bdi>{formatDate(o.started_at)}</bdi> ← {o.finished_at ? <bdi>{formatDate(o.finished_at)}</bdi> : 'جارية'}{o.workshop ? ` · ${o.workshop}` : ''}</span></span>
+                  <ClampText text={o.description} />
                 </div>
                 <Badge cls={o.finished_at ? 'b-ok' : 'b-warn'}>{o.finished_at ? 'مكتملة' : STAGES[o.stage - 1]}</Badge>
               </li>
