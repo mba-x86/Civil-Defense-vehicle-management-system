@@ -2,6 +2,8 @@ import type { NextConfig } from 'next';
 
 const config: NextConfig = {
   poweredByHeader: false,
+  // Reuse visited pages for 30s on back/forward navigation; server actions still invalidate via revalidatePath.
+  experimental: { staleTimes: { dynamic: 30 } },
   async headers() {
     return [
       {
