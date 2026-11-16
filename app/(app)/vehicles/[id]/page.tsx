@@ -43,12 +43,7 @@ export default async function VehicleDetails({ params, searchParams }: { params:
             ? <Link className="btn btn-s" href="/maintenance">متابعة الصيانة</Link>
             : <Link className="btn btn-p" href={`/maintenance/new?vehicle=${v.id}`}>إرسال للصيانة</Link>}
           <Link className="btn btn-s" href={`/vehicles/${v.id}/edit`}>تعديل</Link>
-          <details className="menu menu-d">
-            <summary className="btn btn-s" aria-label="المزيد من الإجراءات">المزيد</summary>
-            <div className="menu-p">
-              <form action={deleteVehicle}><input type="hidden" name="id" value={v.id} /><ConfirmButton className="menu-i is-danger" label="حذف المركبة" danger title={`حذف المركبة ${v.code}؟`} confirmText="سيُحذف سجل المركبة وكل سجل صيانتها نهائياً، ولا يمكن التراجع." confirmLabel="حذف نهائي" /></form>
-            </div>
-          </details>
+          <form action={deleteVehicle}><input type="hidden" name="id" value={v.id} /><ConfirmButton label="حذف" danger title={`حذف المركبة ${v.code}؟`} confirmText="سيُحذف سجل المركبة وكل سجل صيانتها نهائياً، ولا يمكن التراجع." confirmLabel="حذف نهائي" /></form>
         </div>
       </div>
 

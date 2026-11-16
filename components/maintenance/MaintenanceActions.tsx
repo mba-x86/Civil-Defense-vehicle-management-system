@@ -28,21 +28,16 @@ export function MaintenanceActions({ o }: { o: OrderRow }) {
             <button className="btn btn-p" type="submit">نقل إلى: {STAGES[o.stage]}<Icon name="chevron" size={16} /></button>
           </form>
         )}
+        <form action={setStage}>
+          <input type="hidden" name="order_id" value={o.id} /><input type="hidden" name="stage" value={o.stage - 1} />
+          <button className="btn btn-s" type="submit" disabled={o.stage === 1}>المرحلة السابقة</button>
+        </form>
       </div>
-      <details className="menu mc-nav">
-        <summary className="btn btn-s" aria-label="المزيد من الإجراءات">المزيد</summary>
-        <div className="menu-p">
-          <form action={setStage}>
-            <input type="hidden" name="order_id" value={o.id} /><input type="hidden" name="stage" value={o.stage - 1} />
-            <button className="menu-i" type="submit" disabled={o.stage === 1}>المرحلة السابقة</button>
-          </form>
-          <form action={setRunning}>
-            <input type="hidden" name="order_id" value={o.id} /><input type="hidden" name="running" value={o.running ? 'no' : 'yes'} />
-            <button className="menu-i" type="submit">{o.running ? 'تسجيل المركبة متوقفة' : 'تسجيل المركبة تعمل'}</button>
-          </form>
-          <Link className="menu-i" href={`/vehicles/${o.vehicle_id}`}>ملف المركبة</Link>
-        </div>
-      </details>
+      <form action={setRunning}>
+        <input type="hidden" name="order_id" value={o.id} /><input type="hidden" name="running" value={o.running ? 'no' : 'yes'} />
+        <button className="btn btn-s" type="submit">{o.running ? 'تسجيلها متوقفة' : 'تسجيلها تعمل'}</button>
+      </form>
+      <Link className="btn btn-t mc-nav" href={`/vehicles/${o.vehicle_id}`}>ملف المركبة</Link>
     </div>
   );
 }
