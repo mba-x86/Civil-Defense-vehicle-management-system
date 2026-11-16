@@ -28,7 +28,7 @@ Numbers use `font-variant-numeric: tabular-nums`; codes and plates are isolated 
 - **Badge:** 22px, radius 4, tint + 1px tinted border, weight 500. Use for states, never as decoration.
 - **Card / panel:** 1px border, radius 8, header row with a bottom rule. No card inside a card.
 - **Button:** 40px (34 small), radius 8. Primary = filled blue, secondary = outlined, tertiary = text. Destructive = brand red behind a confirmation dialog.
-- **Dashboard:** one question per block, read top to bottom: fleet summary strip (readiness bar + four counts) → «يحتاج إجراء» (single worklist ranked overdue-first, one action button per row) → units (readiness per station) → open maintenance table. No duplicated numbers across blocks.
+- **Status board (dashboard):** solid navy panel, flat arc gauge in the status colour, four bordered stat cells, one square per vehicle grouped by station.
 - **Letter thread:** vertical timeline; outgoing = blue node, reply = green node, awaiting = dashed amber.
 
 ## Banned (reads as generated)
