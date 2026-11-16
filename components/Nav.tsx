@@ -4,36 +4,21 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Icon, type IconName } from '@/components/Icon';
 
+// Destinations only; «new …» actions live on their pages and in the dashboard header.
 const GROUPS: { title: string; items: { href: string; label: string; icon: IconName }[] }[] = [
-  { title: 'نظرة عامة', items: [{ href: '/', label: 'لوحة التحكم', icon: 'dashboard' }, { href: '/reports', label: 'التقارير', icon: 'report' }] },
-  {
-    title: 'الأسطول',
-    items: [
-      { href: '/vehicles', label: 'المركبات', icon: 'truck' },
-      { href: '/vehicles/new', label: 'إضافة مركبة', icon: 'plus' },
-    ],
-  },
-  {
-    title: 'المراسلات',
-    items: [
-      { href: '/letters', label: 'الكتب والمراسلات', icon: 'mail' },
-      { href: '/letters/new', label: 'كتاب جديد', icon: 'plus' },
-    ],
-  },
-  {
-    title: 'الصيانة',
-    items: [
-      { href: '/maintenance', label: 'الصيانة الجارية', icon: 'wrench' },
-      { href: '/maintenance/new', label: 'إرسال للصيانة', icon: 'out' },
-    ],
-  },
-  {
-    title: 'البيانات الأساسية',
-    items: [
-      { href: '/types', label: 'أنواع المركبات', icon: 'layers' },
-      { href: '/stations', label: 'المراكز', icon: 'pin' },
-    ],
-  },
+  { title: 'الرئيسية', items: [
+    { href: '/', label: 'لوحة التحكم', icon: 'dashboard' },
+    { href: '/reports', label: 'التقارير', icon: 'report' },
+  ] },
+  { title: 'العمليات', items: [
+    { href: '/vehicles', label: 'المركبات', icon: 'truck' },
+    { href: '/maintenance', label: 'الصيانة', icon: 'wrench' },
+    { href: '/letters', label: 'الكتب والمراسلات', icon: 'mail' },
+  ] },
+  { title: 'الإعدادات', items: [
+    { href: '/types', label: 'أنواع المركبات', icon: 'layers' },
+    { href: '/stations', label: 'الوحدات والمراكز', icon: 'pin' },
+  ] },
 ];
 
 export function Nav() {
