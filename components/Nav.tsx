@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import { Icon, type IconName } from '@/components/Icon';
 
 const GROUPS: { title: string; items: { href: string; label: string; icon: IconName }[] }[] = [
-  { title: 'نظرة عامة', items: [{ href: '/', label: 'لوحة التحكم', icon: 'dashboard' }] },
+  { title: 'نظرة عامة', items: [{ href: '/', label: 'لوحة التحكم', icon: 'dashboard' }, { href: '/reports', label: 'التقارير', icon: 'report' }] },
   {
     title: 'الأسطول',
     items: [

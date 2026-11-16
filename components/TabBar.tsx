@@ -9,7 +9,7 @@ const TABS: { href: string; label: string; icon: IconName }[] = [
   { href: '/vehicles', label: 'المركبات', icon: 'truck' },
   { href: '/letters', label: 'المراسلات', icon: 'mail' },
   { href: '/maintenance', label: 'الصيانة', icon: 'wrench' },
-  { href: '/types', label: 'الأنواع', icon: 'layers' },
+  { href: '/reports', label: 'التقارير', icon: 'report' },
   { href: '/stations', label: 'المراكز', icon: 'pin' },
 ];
 
