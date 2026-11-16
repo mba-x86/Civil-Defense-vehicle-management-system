@@ -513,3 +513,55 @@ a.kpi:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(15, 23, 4
 
 .brand-logo { flex: none; width: 40px; height: auto; border-radius: 10px; background: #fff; padding: 3px; object-fit: contain; }
 .mbrand .brand-logo { width: 30px; padding: 2px; border-radius: 8px; }
+/* Dashboard hero */
+.hero { position: relative; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: 8px 20px; padding: 22px 24px 18px; background: linear-gradient(135deg, #fff 0%, #f1f6ff 100%); border: 1px solid var(--bd); border-radius: 14px; overflow: hidden; animation: in-up .5s both; }
+.hero::before { content: ''; position: absolute; inset-block: 0; inset-inline-start: 0; width: 4px; background: var(--brand); }
+.hero-k { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .02em; color: var(--tx2); }
+.hero h1 { margin: 4px 0 10px; font-size: 24px; line-height: 1.35; } .hero h1 span { color: var(--primary); }
+.hero-gauge { display: flex; align-items: center; gap: 16px; }
+.hero-big { font-size: 64px; font-weight: 800; line-height: 1; letter-spacing: -.02em; color: var(--tx); font-variant-numeric: tabular-nums; direction: ltr; }
+.hero-big small { font-size: 26px; font-weight: 700; margin-inline-start: 2px; color: var(--tx2); }
+.hero-v { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.vchip { display: inline-flex; padding: 3px 12px; border-radius: 999px; font-size: 13px; font-weight: 700; }
+.v-ok { background: var(--ok-bg); color: var(--ok); } .v-warn { background: var(--warn-bg); color: var(--warn); } .v-bad { background: var(--bad-bg); color: var(--bad); } .v-neu { background: var(--neu-bg); color: var(--tx2); }
+.hero-facts { list-style: none; margin: 16px 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.hero-facts li { animation: in-up .5s both; animation-delay: calc(.12s + var(--i) * .07s); }
+.fact { display: flex; flex-direction: column; gap: 1px; padding: 9px 12px; border: 1px solid var(--bd); border-radius: 10px; background: #fff; color: var(--tx); transition: transform .15s, border-color .15s, box-shadow .15s; }
+.fact:hover { transform: translateY(-2px); border-color: var(--bd-strong); box-shadow: 0 4px 12px rgba(20, 32, 46, .08); color: var(--tx); }
+.fact strong { font-size: 22px; line-height: 1.2; font-variant-numeric: tabular-nums; } .fact span { font-size: 12px; color: var(--tx2); }
+.f-ok strong { color: var(--ok); } .f-warn strong { color: var(--warn); } .f-bad strong { color: var(--bad); } .f-neu strong { color: var(--tx2); }
+.hero-side { display: flex; align-items: center; justify-content: center; min-width: 0; }
+.hero-art { width: 100%; max-width: 420px; height: auto; }
+.hero-art .road line { stroke: var(--bd-strong); stroke-width: 2; } .hero-art .road .dash { stroke-dasharray: 16 14; stroke-width: 3; animation: road 1.1s linear infinite; }
+.hero-art .t-body, .hero-art .t-cab { fill: #fff; stroke: var(--brand); stroke-width: 2.5; } .hero-art .t-cab { fill: #fdecee; }
+.hero-art .t-win { fill: #dbe8ff; stroke: var(--primary); stroke-width: 2; } .hero-art .t-door { fill: none; stroke: var(--bd-strong); stroke-width: 2; }
+.hero-art .t-ladder line { stroke: var(--tx2); stroke-width: 2.5; stroke-linecap: round; } .hero-art .t-skirt { fill: var(--tx); opacity: .85; } .hero-art .t-bar { fill: var(--tx); }
+.hero-art .wheel circle { fill: var(--tx); } .hero-art .wheel .hub { fill: #fff; }
+.hero-art .beacon { fill: var(--st-out); animation: beacon .8s ease-in-out infinite; } .hero-art .b2 { fill: var(--primary); animation-delay: .4s; }
+.hero-art .truck { animation: bob 2.4s ease-in-out infinite; transform-origin: 50% 100%; }
+@keyframes road { to { stroke-dashoffset: -30; } }
+@keyframes beacon { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+@keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1.5px); } }
+.fleet { grid-column: 1 / -1; margin-top: 10px; padding-top: 12px; border-top: 1px dashed var(--bd); }
+.fleet-h { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; margin-bottom: 8px; }
+.fleet-lg { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 12px; color: var(--tx2); }
+.fc { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-inline-start: 8px; } .fleet-lg .fc:first-child { margin-inline-start: 0; }
+.fc-ready { background: var(--st-ready); } .fc-maint { background: var(--st-maint); } .fc-out { background: var(--st-out); }
+.fc-run { background: repeating-linear-gradient(135deg, var(--st-maint) 0 3px, var(--st-ready) 3px 6px); }
+.fleet-g { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 5px; }
+.fleet-g li { animation: pop .35s both; animation-delay: calc(.25s + var(--i) * .02s); }
+.fchip { display: flex; align-items: center; justify-content: center; width: 34px; height: 26px; border-radius: 6px; color: #fff; font-size: 11px; font-weight: 700; direction: ltr; transition: transform .12s, box-shadow .12s; }
+.fchip:hover { transform: translateY(-2px) scale(1.08); box-shadow: 0 4px 10px rgba(20, 32, 46, .25); color: #fff; z-index: 1; position: relative; }
+.fchip.fc-ready { background: var(--st-ready); } .fchip.fc-maint { background: var(--st-maint); } .fchip.fc-out { background: var(--st-out); }
+.fchip.fc-run { background: repeating-linear-gradient(135deg, var(--st-maint) 0 6px, var(--st-ready) 6px 12px); text-shadow: 0 1px 2px rgba(0, 0, 0, .45); }
+.hero-acts { justify-content: flex-end; }
+@media (max-width: 900px) { .hero { grid-template-columns: 1fr; padding: 18px 16px 14px; } .hero-side { order: -1; max-height: 130px; } .hero-art { max-width: 300px; } .hero h1 { font-size: 20px; } .hero-big { font-size: 52px; } .hero-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } .hero-acts { display: none; } }
+
+/* Hero: emblem identity + watermark */
+.hero-main, .hero-side, .fleet { position: relative; z-index: 1; }
+.hero-id { display: flex; align-items: center; gap: 14px; margin-bottom: 6px; }
+.hero-logo { width: 72px; height: auto; flex: none; filter: drop-shadow(0 3px 6px rgba(20, 32, 46, .15)); animation: pop .6s both .1s; }
+.hero-org { margin: 0; font-size: 15px; font-weight: 800; color: var(--tx); }
+.hero-wm { position: absolute; z-index: 0; inset-inline-end: -40px; top: 50%; width: 360px; height: auto; transform: translateY(-50%) rotate(-8deg); opacity: .06; pointer-events: none; }
+.hero h1 { margin-top: 8px; }
+@media (max-width: 900px) { .hero-logo { width: 56px; } .hero-org { font-size: 14px; } .hero-wm { width: 260px; inset-inline-end: -60px; } }
