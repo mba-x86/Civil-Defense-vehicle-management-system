@@ -1,12 +1,13 @@
 import type { Metadata, Viewport } from 'next';
 import { SwRegister } from '@/components/SwRegister';
+import { BRAND } from '@/lib/brand';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: { default: 'إدارة صيانة مركبات الدفاع المدني', template: '%s · صيانة المركبات' },
-  description: 'نظام إدارة صيانة مركبات الدفاع المدني الفلسطيني',
-  applicationName: 'صيانة المركبات',
-  appleWebApp: { capable: true, title: 'صيانة المركبات', statusBarStyle: 'black-translucent' },
+  title: { default: `${BRAND.title} · ${BRAND.subtitle}`, template: `%s · ${BRAND.short}` },
+  description: BRAND.subtitle,
+  applicationName: BRAND.short,
+  appleWebApp: { capable: true, title: BRAND.short, statusBarStyle: 'black-translucent' },
   icons: { icon: '/icons/icon-192.png', apple: '/icons/apple-touch-icon.png' },
   formatDetection: { telephone: false },
 };

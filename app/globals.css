@@ -395,3 +395,7 @@ select.in:focus-visible, .in:focus-visible { outline: 0; border-color: var(--pri
 .vd-notes { display: flex; flex-direction: column; gap: 14px; border-top: 1px solid var(--bd); }
 .vh { align-items: flex-start; } .vh-h { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-bottom: 4px; }
 h1.mc-code { font-size: 22px; }
+
+.credit { display: flex; flex-direction: column; gap: 2px; margin: 0; text-align: center; font-size: 12px; color: var(--tx2); }
+.login .credit { padding-top: 16px; border-top: 1px solid var(--bd); }
+.sb-f .credit { padding: 0 4px 12px; color: var(--nav-tx2); }

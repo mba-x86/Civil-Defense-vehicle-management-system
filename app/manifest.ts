@@ -1,10 +1,11 @@
 import type { MetadataRoute } from 'next';
+import { BRAND } from '@/lib/brand';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'إدارة صيانة مركبات الدفاع المدني',
-    short_name: 'صيانة المركبات',
-    description: 'نظام إدارة صيانة مركبات الدفاع المدني الفلسطيني',
+    name: `${BRAND.title} · ${BRAND.subtitle}`,
+    short_name: BRAND.short,
+    description: BRAND.subtitle,
     id: '/',
     start_url: '/',
     scope: '/',

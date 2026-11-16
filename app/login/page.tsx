@@ -3,6 +3,7 @@
 import { useActionState } from 'react';
 import { signIn } from '@/lib/actions';
 import { Icon } from '@/components/Icon';
+import { BRAND } from '@/lib/brand';
 
 export default function LoginPage() {
   const [state, action, pending] = useActionState(signIn, undefined);
@@ -11,7 +12,7 @@ export default function LoginPage() {
       <div className="card" dir="rtl">
         <div className="brand" style={{ padding: 0, color: 'var(--tx)' }}>
           <span className="brand-m"><Icon name="shield" size={20} /></span>
-          <div><b>الدفاع المدني الفلسطيني</b><span style={{ color: 'var(--tx2)' }}>إدارة صيانة المركبات</span></div>
+          <div><b>{BRAND.title}</b><span style={{ color: 'var(--tx2)' }}>{BRAND.subtitle}</span></div>
         </div>
         <form action={action} className="fcol" noValidate>
           <h1 style={{ fontSize: 22 }}>تسجيل الدخول</h1>
@@ -26,6 +27,7 @@ export default function LoginPage() {
           </div>
           <button className="btn btn-p" type="submit" disabled={pending}>{pending ? 'جارٍ الدخول…' : 'دخول'}</button>
         </form>
+        <p className="credit"><span>{BRAND.credit.ar}</span><span dir="ltr" lang="en">{BRAND.credit.en}</span></p>
       </div>
     </main>
   );
