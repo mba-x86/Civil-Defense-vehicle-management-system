@@ -122,3 +122,15 @@ export function groupAlerts(alerts: Alert[]): AlertGroup[] {
   for (const g of by.values()) g.items.sort((a, b) => rank(a) - rank(b));
   return [...by.values()].sort((a, b) => rank(a.items[0]) - rank(b.items[0]));
 }
+
+/** Short, distinctive station labels: drops «مركز» and any leading words every station shares
+ *  (e.g. «وحدة دعم واسناد الشمال/الوسط/الجنوب» → «الشمال/الوسط/الجنوب»). */
+export function stationLabels(names: string[]): Map<string, string> {
+  const words = names.map(n => n.trim().replace(/^مركز\s+/, '').split(/\s+/));
+  let k = 0;
+  if (words.length > 1) {
+    const min = Math.min(...words.map(w => w.length));
+    while (k < min - 1 && words.every(w => w[k] === words[0][k])) k++;
+  }
+  return new Map(names.map((n, i) => [n, words[i].slice(k).join(' ') || n]));
+}

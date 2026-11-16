@@ -99,3 +99,16 @@ describe('letters', () => {
     expect(runMeta(false).label).toBe('متوقفة');
   });
 });
+
+import { stationLabels } from '@/lib/domain';
+describe('stationLabels', () => {
+  it('drops the shared prefix', () => {
+    const m = stationLabels(['وحدة دعم واسناد الشمال', 'وحدة دعم واسناد الوسط', 'وحدة دعم واسناد الجنوب']);
+    expect([...m.values()]).toEqual(['الشمال', 'الوسط', 'الجنوب']);
+  });
+  it('keeps distinct names and strips «مركز»', () => {
+    const m = stationLabels(['مركز نابلس', 'مركز جنين']);
+    expect([...m.values()]).toEqual(['نابلس', 'جنين']);
+    expect([...stationLabels(['وحدة الشمال']).values()]).toEqual(['وحدة الشمال']);
+  });
+});

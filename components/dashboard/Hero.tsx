@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { BRAND } from '@/lib/brand';
+import { stationLabels } from '@/lib/domain';
 
 type Status = 'ready' | 'maintenance' | 'out_of_service';
 export type BoardVehicle = { id: string; code: string; status: Status; running: boolean; stationId: string };
@@ -64,6 +65,7 @@ export function Hero({ today, vehicles, stations, pendingLetters, lateOrders, cr
   const rows = stations
     .map(st => ({ ...st, vs: vehicles.filter(x => x.stationId === st.id) }))
     .filter(st => st.vs.length > 0);
+  const label = stationLabels(rows.map(r => r.name));
 
   return (
     <section className="cmd" aria-labelledby="h-cmd">
@@ -114,7 +116,7 @@ export function Hero({ today, vehicles, stations, pendingLetters, lateOrders, cr
                   const r = st.vs.filter(x => x.status === 'ready').length;
                   return (
                     <li key={st.id} className="brow">
-                      <span className="brow-n" title={st.name}>{st.name.replace(/^مركز\s+/, '')}</span>
+                      <span className="brow-n" title={st.name}>{label.get(st.name)}</span>
                       <span className="cells">
                         {st.vs.map(x => (
                           <Link key={x.id} href={`/vehicles/${x.id}`} className={`cell ${cellKind(x)}`}
