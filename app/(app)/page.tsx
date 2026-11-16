@@ -36,12 +36,7 @@ export default async function Dashboard() {
     <>
       <Hero today={formatDate(today)} stations={stations.map(st => ({ id: st.id, name: st.name }))}
         vehicles={fleet.map(v => ({ id: v.id, code: v.code, status: v.status, running: v.is_running, stationId: v.station_id }))}
-        pendingLetters={pending.length} lateOrders={late} critical={critical} openOrders={orders.length} />
-      <div className="cmd-acts">
-        <Link className="btn btn-s" href="/vehicles/new"><Icon name="plus" />إضافة مركبة</Link>
-        <Link className="btn btn-s" href="/letters/new"><Icon name="mail" />كتاب جديد</Link>
-        <Link className="btn btn-p" href="/maintenance/new"><Icon name="wrench" />إرسال للصيانة</Link>
-      </div>
+        pendingLetters={pending.length} lateOrders={late} critical={critical} />
 
       <div className="dash">
         <section className="card panel d-maint" aria-labelledby="h-maint">
@@ -70,7 +65,7 @@ export default async function Dashboard() {
                         <td data-l="الورشة">{o.workshop ?? <span className="dt-none">—</span>}</td>
                         <td data-l="المدة" className="num">{plural(daysInWorkshop(o.started_at))}</td>
                         <td data-l="الموعد المتوقع">{o.expected_date ? <span className={isLate ? 'dt-bad' : undefined}><bdi>{formatDate(o.expected_date)}</bdi>{isLate && ' · متأخرة'}</span> : <span className="dt-none">غير محدد</span>}</td>
-                        <td data-l="التشغيل"><span className={`run run-${o.running ? 'on' : 'off'}`}>{o.running ? 'عاملة' : 'متوقفة'}</span></td>
+                        <td data-l="التشغيل">{o.running ? <span className="run run-on">عاملة</span> : <span className="dt-none">متوقفة</span>}</td>
                       </tr>
                     );
                   })}

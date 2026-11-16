@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Icon } from '@/components/Icon';
 import { BRAND } from '@/lib/brand';
 import { stationLabels } from '@/lib/domain';
 
@@ -8,7 +9,7 @@ export type BoardStation = { id: string; name: string };
 
 type Props = {
   today: string; vehicles: BoardVehicle[]; stations: BoardStation[];
-  pendingLetters: number; lateOrders: number; critical: number; openOrders: number;
+  pendingLetters: number; lateOrders: number; critical: number;
 };
 
 const verdict = (p: number, total: number) =>
@@ -44,7 +45,7 @@ function Gauge({ pct }: { pct: number }) {
   );
 }
 
-export function Hero({ today, vehicles, stations, pendingLetters, lateOrders, critical, openOrders }: Props) {
+export function Hero({ today, vehicles, stations, pendingLetters, lateOrders, critical }: Props) {
   const total = vehicles.length;
   const ready = vehicles.filter(v => v.status === 'ready').length;
   const maint = vehicles.filter(v => v.status === 'maintenance').length;
@@ -73,11 +74,15 @@ export function Hero({ today, vehicles, stations, pendingLetters, lateOrders, cr
         <div className="cmd-id">
           <img className="cmd-logo" src="/logo.png" alt="شعار الدفاع المدني الفلسطيني" width={44} height={48} />
           <div>
-            <p className="cmd-org">دولة فلسطين · المديرية العامة للدفاع المدني</p>
+            <p className="cmd-org">دولة فلسطين · المديرية العامة للدفاع المدني · <bdi>{today}</bdi></p>
             <h1 id="h-cmd" className="cmd-title">{BRAND.title} <span>· {BRAND.subtitle}</span></h1>
           </div>
         </div>
-        <div className="cmd-live"><b>حالة الأسطول</b><span><bdi>{today}</bdi> · {total} مركبة · {openOrders} أمر صيانة</span></div>
+        <div className="cmd-acts">
+          <Link className="btn btn-s btn-sm" href="/vehicles/new"><Icon name="plus" size={16} />مركبة</Link>
+          <Link className="btn btn-s btn-sm" href="/letters/new"><Icon name="mail" size={16} />كتاب</Link>
+          <Link className="btn btn-p btn-sm" href="/maintenance/new"><Icon name="wrench" size={16} />إرسال للصيانة</Link>
+        </div>
       </header>
 
       <div className="cmd-body">
