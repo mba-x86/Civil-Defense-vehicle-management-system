@@ -1,64 +1,92 @@
 'use client';
 
-import { useCallback, useMemo, useState } from 'react';
-import { Field, FormShell } from '@/components/FormShell';
+import Link from 'next/link';
+import { useMemo, useState } from 'react';
+import { Field, FormShell, useFieldState } from '@/components/FormShell';
 import { FormSection } from '@/components/FormSection';
 import { FileUploader } from '@/components/FileUploader';
 import { VehiclePicker, type PickVehicle } from '@/components/VehiclePicker';
 import { saveLetter } from '@/lib/actions';
+import { LETTER_META, formatDate, letterKind, type LetterKind } from '@/lib/domain';
 import type { OutLetter } from '@/lib/queries';
-import type { Letter, LetterDirection } from '@/lib/types';
+import type { Letter } from '@/lib/types';
 
-const DIRS: { v: LetterDirection; label: string; hint: string }[] = [
-  { v: 'out', label: 'صادر', hint: 'كتاب أرسلناه ونتابع الرد عليه.' },
-  { v: 'in', label: 'وارد', hint: 'كتاب وصلنا من جهة أخرى، وقد يكون ردّاً على كتاب صادر أو مستقلاً.' },
+const KINDS: { v: LetterKind; label: string; hint: string }[] = [
+  { v: 'out', label: 'صادر', hint: 'كتاب نرسله، ويبقى «بانتظار الرد» حتى يُسجَّل رد عليه.' },
+  { v: 'in', label: 'وارد', hint: 'كتاب يصلنا من جهة أخرى وليس رداً على كتاب صادر.' },
+  { v: 'reply', label: 'وارد رداً على صادر', hint: 'رد على كتاب صادر مسجّل؛ يصبح الصادر «تم الرد» تلقائياً.' },
 ];
 
+function ReplyTarget({ outLetters, value, onChange, locked }: { outLetters: OutLetter[]; value: string; onChange: (v: string) => void; locked: boolean }) {
+  const field = useFieldState('reply_to');
+  const cur = outLetters.find(o => o.id === value);
+  return (
+    <div className="fld">
+      <label className="lbl" htmlFor="f-reply_to">الكتاب الصادر الذي يرد عليه<span className="req" aria-hidden="true"> *</span></label>
+      {locked && cur ? (
+        <>
+          <input type="hidden" name="reply_to" value={cur.id} />
+          <div className="vp-sel"><span className="xs">رد على</span><strong>{cur.number ? `رقم ${cur.number} · ` : ''}{cur.subject}</strong><bdi className="code">{cur.vehicles?.code}</bdi></div>
+        </>
+      ) : (
+        <select id="f-reply_to" name="reply_to" className="in" value={value} onChange={e => onChange(e.target.value)} required aria-invalid={field.error ? true : undefined}>
+          <option value="">اختر الكتاب الصادر…</option>
+          {outLetters.map(o => (
+            <option key={o.id} value={o.id}>{o.vehicles?.code} · {o.number ? `رقم ${o.number} · ` : ''}{o.subject} ({LETTER_META[o.status].label} · {formatDate(o.letter_date)})</option>
+          ))}
+        </select>
+      )}
+      {field.error && <span className="err" role="alert">{field.error}</span>}
+      {outLetters.length === 0 && <span className="xs">لا توجد كتب صادرة بعد. <Link href="/letters/new?dir=out">إضافة كتاب صادر</Link></span>}
+      <span className="xs">مركبة الرد تؤخذ تلقائياً من الكتاب الصادر.</span>
+    </div>
+  );
+}
+
 /** New letter (with uploader) or edit (files are managed on the letter page). */
-export function LetterForm({ id, letter, vehicles, outLetters, initialVehicle, initialDirection = 'out', initialReplyTo, prefill, today, supabaseUrl, supabaseKey }: {
-  id: string; letter?: Letter; vehicles: PickVehicle[]; outLetters: OutLetter[]; initialVehicle?: string; initialDirection?: LetterDirection; initialReplyTo?: string;
+export function LetterForm({ id, letter, vehicles, outLetters, initialVehicle, initialKind = 'out', initialReplyTo, prefill, today, supabaseUrl, supabaseKey }: {
+  id: string; letter?: Letter; vehicles: PickVehicle[]; outLetters: OutLetter[]; initialVehicle?: string; initialKind?: LetterKind; initialReplyTo?: string;
   prefill?: { subject?: string; recipient?: string | null }; today: string; supabaseUrl: string; supabaseKey: string;
 }) {
-  const [dir, setDir] = useState<LetterDirection>(letter?.direction ?? initialDirection);
-  const incoming = dir === 'in';
-  const [vehicle, setVehicle] = useState(letter?.vehicle_id ?? initialVehicle ?? '');
+  const [kind, setKind] = useState<LetterKind>(letter ? letterKind(letter) : initialKind);
   const [replyTo, setReplyTo] = useState(letter?.reply_to ?? initialReplyTo ?? '');
-  const onVehicle = useCallback((v: string) => { setVehicle(v); setReplyTo(cur => (outLetters.some(o => o.id === cur && o.vehicle_id === v) ? cur : '')); }, [outLetters]);
-  const candidates = useMemo(() => outLetters.filter(o => o.vehicle_id === vehicle && o.id !== letter?.id), [outLetters, vehicle, letter?.id]);
+  const targets = useMemo(() => outLetters.filter(o => o.id !== letter?.id), [outLetters, letter?.id]);
+  const parent = targets.find(o => o.id === replyTo);
+  const incoming = kind !== 'out';
+  const locked = !letter && !!initialReplyTo;
   return (
-    <FormShell action={saveLetter} id={id} submitLabel={letter ? 'حفظ التعديلات' : 'حفظ الكتاب'} cancelHref={letter ? `/letters/${id}` : '/letters'} framed
-      note={incoming ? 'الكتاب الوارد يُحفظ كمستلم ويمكن ربطه بأمر صيانة.' : 'يبقى الكتاب «بانتظار الرد» حتى تسجّل الرد عليه من صفحة الكتاب.'}>
+    <FormShell action={saveLetter} id={id} submitLabel={letter ? 'حفظ التعديلات' : kind === 'reply' ? 'حفظ الرد' : 'حفظ الكتاب'} cancelHref={letter ? `/letters/${id}` : initialReplyTo ? `/letters/${initialReplyTo}` : '/letters'} framed>
       <FormSection n={1} title="نوع الكتاب">
-        <div className="seg" role="radiogroup" aria-label="نوع الكتاب">
-          {DIRS.map(d => (
-            <label key={d.v} className={`seg-o${dir === d.v ? ' on' : ''}`}>
-              <input type="radio" name="direction" value={d.v} checked={dir === d.v} onChange={() => setDir(d.v)} />
-              <strong>{d.label}</strong><span className="xs">{d.hint}</span>
-            </label>
-          ))}
-        </div>
-      </FormSection>
-      <FormSection n={2} title="المركبة" hint="الكتاب يُربط بمركبة واحدة.">
-        <VehiclePicker name="vehicle_id" vehicles={vehicles} initial={letter?.vehicle_id ?? initialVehicle} busy={0} onChange={onVehicle} />
-        {incoming && vehicle && (
-          <div className="fld">
-            <label className="lbl" htmlFor="f-reply_to">رداً على كتاب صادر <span className="xs">(اختياري)</span></label>
-            <select id="f-reply_to" name="reply_to" className="in" value={replyTo} onChange={e => setReplyTo(e.target.value)}>
-              <option value="">لا، كتاب وارد مستقل</option>
-              {candidates.map(o => <option key={o.id} value={o.id}>{o.number ? `رقم ${o.number} · ` : ''}{o.subject}</option>)}
-            </select>
-            <span className="xs">عند الربط يصبح الكتاب الصادر «تم الرد» تلقائياً.</span>
+        {locked ? <input type="hidden" name="kind" value="reply" /> : (
+          <div className="seg seg-3" role="radiogroup" aria-label="نوع الكتاب">
+            {KINDS.map(k => (
+              <label key={k.v} className={`seg-o${kind === k.v ? ' on' : ''}`}>
+                <input type="radio" name="kind" value={k.v} checked={kind === k.v} onChange={() => setKind(k.v)} />
+                <strong>{k.label}</strong><span className="xs">{k.hint}</span>
+              </label>
+            ))}
           </div>
+        )}
+        {locked && <p className="sub">كتاب وارد رداً على كتاب صادر.</p>}
+      </FormSection>
+      <FormSection n={2} title={kind === 'reply' ? 'الكتاب المردود عليه' : 'المركبة'} hint={kind === 'reply' ? undefined : 'الكتاب يُربط بمركبة واحدة.'}>
+        {kind === 'reply' ? (
+          <>
+            <ReplyTarget outLetters={targets} value={replyTo} onChange={setReplyTo} locked={locked} />
+            <input type="hidden" name="vehicle_id" value={parent?.vehicle_id ?? ''} />
+          </>
+        ) : (
+          <VehiclePicker name="vehicle_id" vehicles={vehicles} initial={letter?.vehicle_id ?? initialVehicle} busy={0} />
         )}
       </FormSection>
       <FormSection n={3} title="بيانات الكتاب">
         <div className="grid-2">
           <Field name="number" label="رقم الكتاب" initial={letter?.number} dir="ltr" />
-          <Field name="letter_date" label={incoming ? 'تاريخ الاستلام / الكتاب' : 'تاريخ الكتاب'} type="date" required initial={letter?.letter_date ?? today} />
+          <Field name="letter_date" label={incoming ? 'تاريخ الكتاب الوارد' : 'تاريخ الكتاب'} type="date" required initial={letter?.letter_date ?? today} />
         </div>
-        <Field name="recipient" label={incoming ? 'الجهة المرسِلة' : 'الجهة الموجّه إليها'} initial={letter?.recipient ?? prefill?.recipient} placeholder={incoming ? 'مثال: المحافظة / دائرة الآليات' : 'مثال: دائرة الآليات / المحافظة'} />
-        <Field name="subject" label="موضوع الكتاب" required initial={letter?.subject ?? prefill?.subject} placeholder="مثال: طلب إذن إصلاح ناقل الحركة" />
-        <Field name="notes" label="ملاحظات" rows={3} initial={letter?.notes} />
+        <Field name="recipient" label={incoming ? 'الجهة المرسِلة' : 'الجهة الموجّه إليها'} initial={letter?.recipient ?? prefill?.recipient} placeholder="مثال: المحافظة / دائرة الآليات" />
+        <Field name="subject" label="موضوع الكتاب" required initial={letter?.subject ?? prefill?.subject} placeholder={kind === 'reply' ? 'مثال: الموافقة على إصلاح ناقل الحركة' : 'مثال: طلب إذن إصلاح ناقل الحركة'} />
+        <Field name="notes" label={kind === 'reply' ? 'مضمون الرد / ملاحظات' : 'ملاحظات'} rows={3} initial={letter?.notes} />
       </FormSection>
       {!letter && (
         <FormSection n={4} title="صورة الكتاب" hint="اختياري، ويمكن إضافتها لاحقاً من صفحة الكتاب.">

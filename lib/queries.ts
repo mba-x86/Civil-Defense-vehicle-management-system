@@ -72,28 +72,28 @@ export async function getLetter(id: string): Promise<LetterDetail | null> {
   const { data, error } = await s.from('letters').select(`${LETTER_SELECT}, letter_files(*), maintenance_orders(id, finished_at)`).eq('id', id).maybeSingle();
   if (error) throw new Error(`letter: ${error.message}`);
   if (!data) return null;
-  const REF = 'id, number, subject, letter_date';
+  const REF = 'id, number, subject, letter_date, direction, status';
   const [parent, replies] = await Promise.all([
     data.reply_to ? s.from('letters').select(REF).eq('id', data.reply_to).maybeSingle() : Promise.resolve({ data: null, error: null }),
-    s.from('letters').select(REF).eq('reply_to', id).order('letter_date'),
+    s.from('letters').select(REF).eq('reply_to', data.reply_to ?? id).order('letter_date').order('created_at'),
   ]);
   if (parent.error) throw new Error(`letter parent: ${parent.error.message}`);
   if (replies.error) throw new Error(`letter replies: ${replies.error.message}`);
   return { ...data, parent: parent.data, replies: replies.data ?? [] } as unknown as LetterDetail;
 }
 
-export type OutLetter = { id: string; vehicle_id: string; number: string | null; subject: string };
+export type OutLetter = { id: string; vehicle_id: string; number: string | null; subject: string; letter_date: string; status: 'pending' | 'replied' | 'received'; vehicles: { code: string } | null };
 /** Outgoing letters an incoming letter can answer. */
 export async function getOutLetters(): Promise<OutLetter[]> {
   const s = await createClient();
-  return check(await s.from('letters').select('id, vehicle_id, number, subject').eq('direction', 'out').order('letter_date', { ascending: false }), 'out letters') as OutLetter[];
+  return check(await s.from('letters').select('id, vehicle_id, number, subject, letter_date, status, vehicles(code)').eq('direction', 'out').order('letter_date', { ascending: false }), 'out letters') as unknown as OutLetter[];
 }
 
-export type SendLetter = { id: string; vehicle_id: string; direction: 'out' | 'in'; number: string | null; subject: string; status: 'pending' | 'replied' | 'received'; letter_date: string };
+export type SendLetter = { id: string; vehicle_id: string; direction: 'out' | 'in'; reply_to: string | null; number: string | null; subject: string; status: 'pending' | 'replied' | 'received'; letter_date: string };
 /** Letters not yet attached to a maintenance order, for the send-to-maintenance form. */
 export async function getUnlinkedLetters(): Promise<SendLetter[]> {
   const s = await createClient();
-  const rows = check(await s.from('letters').select('id, vehicle_id, direction, number, subject, status, letter_date, maintenance_orders(id)').order('letter_date', { ascending: false }), 'unlinked letters') as (SendLetter & { maintenance_orders: unknown[] })[];
+  const rows = check(await s.from('letters').select('id, vehicle_id, direction, reply_to, number, subject, status, letter_date, maintenance_orders(id)').order('letter_date', { ascending: false }), 'unlinked letters') as (SendLetter & { maintenance_orders: unknown[] })[];
   return rows.filter(r => r.maintenance_orders.length === 0).map(({ maintenance_orders: _, ...r }) => r);
 }
 

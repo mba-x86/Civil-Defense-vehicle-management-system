@@ -196,28 +196,29 @@ export async function saveLetter(_: FormState, fd: FormData): Promise<FormState>
   const files = parseFiles(values.files, id);
   if (files === null) return { error: 'تعذّر قراءة الملفات المرفوعة، أعد رفعها', values };
   const supabase = await createClient();
-  const d = parsed.data;
+  const { kind, ...d } = parsed.data;
+  const direction = kind === 'out' ? 'out' as const : 'in' as const;
   const { data: existing } = await supabase.from('letters').select('id, direction, vehicle_id').eq('id', id).maybeSingle();
-  // An incoming letter may answer one outgoing letter (same vehicle) or stand alone.
-  const replyTo = d.direction === 'in' ? d.reply_to : null;
+  // A reply inherits the vehicle of the outgoing letter it answers.
+  const replyTo = kind === 'reply' ? d.reply_to : null;
   let vehicleId = d.vehicle_id;
   if (replyTo) {
     const { data: parent } = await supabase.from('letters').select('id, vehicle_id, direction').eq('id', replyTo).maybeSingle();
-    if (!parent || parent.direction !== 'out' || parent.id === id) return { error: 'الكتاب الصادر المرتبط غير صالح', values };
+    if (!parent || parent.direction !== 'out' || parent.id === id) return { fieldErrors: { reply_to: 'الكتاب الصادر المختار غير صالح' }, values };
     vehicleId = parent.vehicle_id;
   }
-  if (existing?.direction === 'out' && d.direction === 'in') {
+  if (existing?.direction === 'out' && direction === 'in') {
     const { count } = await supabase.from('letters').select('id', { count: 'exact', head: true }).eq('reply_to', id);
-    if (count) return { error: 'لا يمكن تحويل كتاب صادر عليه ردود إلى وارد', values };
+    if (count) return { error: 'لا يمكن تحويل كتاب صادر له ردود إلى وارد؛ احذف الردود أو انقلها أولاً', values };
   }
-  // Incoming letters are «received»; an outgoing one is pending until an incoming letter answers it (the database keeps that in sync).
-  const state = d.direction === 'in' ? { status: 'received' as const } : existing?.direction === 'in' ? { status: 'pending' as const } : {};
-  const payload = { ...d, vehicle_id: vehicleId, reply_to: replyTo, ...state };
+  // Incoming letters are «received»; an outgoing one is pending until a reply is linked (the database keeps that in sync).
+  const state = direction === 'in' ? { status: 'received' as const } : existing?.direction === 'in' ? { status: 'pending' as const } : {};
+  const payload = { ...d, direction, vehicle_id: vehicleId, reply_to: replyTo, ...state };
   const { error } = existing
     ? await supabase.from('letters').update(payload).eq('id', id)
     : await supabase.from('letters').insert({ id, ...payload });
   if (error) return { error: dbMessage(error), values };
-  if (existing && d.direction === 'out' && existing.vehicle_id !== vehicleId) await supabase.from('letters').update({ vehicle_id: vehicleId }).eq('reply_to', id);
+  if (existing && direction === 'out' && existing.vehicle_id !== vehicleId) await supabase.from('letters').update({ vehicle_id: vehicleId }).eq('reply_to', id);
   const fileErr = await insertFiles(id, files);
   if (fileErr) return { error: 'حُفظ الكتاب لكن تعذّر ربط الملفات، أضفها من صفحة الكتاب', values };
   revalidatePath('/', 'layout');

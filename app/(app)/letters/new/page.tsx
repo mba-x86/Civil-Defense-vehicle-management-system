@@ -17,12 +17,12 @@ export default async function NewLetter({ searchParams }: { searchParams: Promis
   }));
   return (
     <>
-      <div className="ph form-wrap"><div><nav className="crumbs" aria-label="مسار التنقل"><Link href="/letters">الكتب</Link><span aria-hidden="true">/</span><span>كتاب جديد</span></nav><h1>كتاب جديد</h1></div></div>
+      <div className="ph form-wrap"><div><nav className="crumbs" aria-label="مسار التنقل"><Link href="/letters">الكتب</Link><span aria-hidden="true">/</span><span>كتاب جديد</span></nav><h1>{answering ? 'تسجيل رد على كتاب صادر' : 'كتاب جديد'}</h1></div></div>
       <div className="form-wrap">
         {fleet.length === 0
           ? <div className="callout c-warn"><div><h3>لا توجد مركبات</h3><p className="sub">أضف مركبة أولاً. <Link href="/vehicles/new">إضافة مركبة</Link></p></div></div>
-          : <LetterForm id={crypto.randomUUID()} vehicles={picks} outLetters={outLetters} initialVehicle={answering?.vehicle_id ?? vehicle} initialDirection={answering || dir === 'in' ? 'in' : 'out'} initialReplyTo={answering?.id}
-            prefill={answering ? { subject: `رد على: ${answering.subject}`.slice(0, 200), recipient: answering.recipient } : undefined} today={todayISO()} supabaseUrl={SUPABASE_URL()} supabaseKey={SUPABASE_KEY()} />}
+          : <LetterForm id={crypto.randomUUID()} vehicles={picks} outLetters={outLetters} initialVehicle={answering?.vehicle_id ?? vehicle} initialKind={answering || dir === 'reply' ? 'reply' : dir === 'in' ? 'in' : 'out'} initialReplyTo={answering?.id}
+            prefill={answering ? { recipient: answering.recipient } : undefined} today={todayISO()} supabaseUrl={SUPABASE_URL()} supabaseKey={SUPABASE_KEY()} />}
       </div>
     </>
   );

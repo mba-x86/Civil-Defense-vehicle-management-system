@@ -8,7 +8,7 @@ import { DetailField } from '@/components/DetailField';
 import { StageNotesHistory } from '@/components/maintenance/StageNotes';
 import { KindBadge, PriorityBadge } from '@/components/StatusBadges';
 import { deleteVehicle } from '@/lib/actions';
-import { runMeta, DIRECTION_META, LETTER_META, LEVEL_BADGE, STAGES, statusMeta, docLevel, docNote, formatDate, todayISO } from '@/lib/domain';
+import { runMeta, KIND_META, LETTER_META, letterKind, LEVEL_BADGE, STAGES, statusMeta, docLevel, docNote, formatDate, todayISO } from '@/lib/domain';
 import { getVehicle, getVehicleLetters, getVehicleOrders } from '@/lib/queries';
 
 export const metadata = { title: 'تفاصيل المركبة' };
@@ -82,8 +82,8 @@ export default async function VehicleDetails({ params, searchParams }: { params:
             {letters.map(l => (
               <li key={l.id}>
                 <Link className="li li-c" href={`/letters/${l.id}`}>
-                  <span className="li-m"><span className="li-t">{l.subject}</span><span className="xs"><b className={`dir dir-${l.direction}`}>{DIRECTION_META[l.direction].label}</b> · {l.number ? <>رقم <bdi dir="ltr">{l.number}</bdi> · </> : null}<bdi>{formatDate(l.letter_date)}</bdi></span></span>
-                  <Badge cls={LETTER_META[l.status].badge}>{LETTER_META[l.status].label}</Badge>
+                  <span className="li-m"><span className="li-t">{l.subject}</span><span className="xs"><b className={`dir dir-${l.direction}`}>{KIND_META[letterKind(l)].short}</b> · {l.number ? <>رقم <bdi dir="ltr">{l.number}</bdi> · </> : null}<bdi>{formatDate(l.letter_date)}</bdi></span></span>
+                  {l.direction === 'out' ? <Badge cls={LETTER_META[l.status].badge}>{LETTER_META[l.status].label}</Badge> : <Badge cls={KIND_META[letterKind(l)].badge}>{KIND_META[letterKind(l)].short}</Badge>}
                 </Link>
               </li>
             ))}

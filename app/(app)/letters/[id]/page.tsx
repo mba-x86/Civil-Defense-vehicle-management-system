@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Badge } from '@/components/Badge';
+import { Icon } from '@/components/Icon';
 import { ClampText } from '@/components/ClampText';
 import { ConfirmButton } from '@/components/ConfirmButton';
 import { DetailField } from '@/components/DetailField';
@@ -8,7 +9,7 @@ import { AddFiles } from '@/components/letters/AddFiles';
 import { FileList } from '@/components/letters/FileList';
 import { deleteLetter } from '@/lib/actions';
 import { SUPABASE_KEY, SUPABASE_URL } from '@/lib/env';
-import { DIRECTION_META, LETTER_META, daysSince, formatDate, plural, todayISO } from '@/lib/domain';
+import { KIND_META, LETTER_META, letterKind, daysSince, formatDate, plural, todayISO } from '@/lib/domain';
 import { getLetter, signedUrls } from '@/lib/queries';
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
@@ -22,8 +23,9 @@ export default async function LetterPage({ params, searchParams }: { params: Pro
   if (!l) notFound();
   const today = todayISO();
   const urls = await signedUrls(l.letter_files.map(f => f.path));
-  const incoming = l.direction === 'in';
-  const m = incoming ? DIRECTION_META.in : LETTER_META[l.status];
+  const kind = letterKind(l);
+  const incoming = kind !== 'out';
+  const root = kind === 'out' ? l : l.parent;
   const order = l.maintenance_orders[0];
   const url = SUPABASE_URL(), key = SUPABASE_KEY();
   const wait = l.status === 'pending' ? daysSince(l.letter_date, today) : null;
@@ -33,7 +35,7 @@ export default async function LetterPage({ params, searchParams }: { params: Pro
       {error && <div role="alert" className="callout c-bad"><div><h3>{error}</h3></div></div>}
       <div className="ph">
         <div>
-          <div className="acts"><h1>{l.subject}</h1>{!incoming && <Badge cls={DIRECTION_META.out.badge}>صادر</Badge>}<Badge cls={m.badge}>{m.label}</Badge></div>
+          <div className="acts"><h1>{l.subject}</h1><Badge cls={KIND_META[kind].badge}>{KIND_META[kind].label}</Badge>{kind === 'out' && <Badge cls={LETTER_META[l.status].badge}>{LETTER_META[l.status].label}</Badge>}</div>
           <p className="mc-sub">
             <Link href={`/vehicles/${l.vehicle_id}`}><bdi>{l.vehicles?.code}</bdi></Link>
             <span aria-hidden="true">·</span><span>{l.vehicles?.vehicle_types?.name}</span>
@@ -42,22 +44,18 @@ export default async function LetterPage({ params, searchParams }: { params: Pro
         </div>
         <div className="acts">
           {(incoming || l.status === 'replied') && !order && <Link className="btn btn-p" href={`/maintenance/new?vehicle=${l.vehicle_id}&letter=${l.id}`}>إرسال المركبة للصيانة</Link>}
-          {!incoming && <Link className={`btn ${l.status === 'pending' ? 'btn-p' : 'btn-s'}`} href={`/letters/new?reply_to=${l.id}`}>تسجيل الرد (كتاب وارد)</Link>}
+          {kind === 'out' && <Link className={`btn ${l.status === 'pending' ? 'btn-p' : 'btn-s'}`} href={`/letters/new?reply_to=${l.id}`}>إضافة كتاب رد</Link>}
           <Link className="btn btn-s" href={`/letters/${l.id}/edit`}>تعديل</Link>
           <form action={deleteLetter}><input type="hidden" name="id" value={l.id} />
             <ConfirmButton label="حذف" danger title="حذف الكتاب؟" confirmText="سيُحذف الكتاب وكل ملفاته نهائياً، ولا يمكن التراجع." confirmLabel="حذف نهائي" /></form>
         </div>
       </div>
 
-      {l.parent && (
-        <div className="callout c-info"><div><h3>رد على كتاب صادر</h3><p className="sub"><Link href={`/letters/${l.parent.id}`}>{l.parent.number ? `رقم ${l.parent.number} · ` : ''}{l.parent.subject}</Link></p></div></div>
-      )}
-
       {order && (
         <div className="callout c-info"><div><h3>مرتبط بأمر صيانة</h3><p className="sub">{order.finished_at ? 'أمر الصيانة منتهٍ.' : 'أمر الصيانة جارٍ.'} <Link href="/maintenance">عرض الصيانة</Link></p></div></div>
       )}
 
-      <div className={incoming ? '' : 'split'}>
+      <div className={root ? 'split' : ''}>
         <section className="card" aria-labelledby="h-l">
           <div className="card-h"><h2 id="h-l">الكتاب</h2></div>
           <dl className="dfs grid-2 pad">
@@ -70,21 +68,32 @@ export default async function LetterPage({ params, searchParams }: { params: Pro
           <details className="pad more"><summary>إضافة ملفات للكتاب</summary><AddFiles id={l.id} supabaseUrl={url} supabaseKey={key} /></details>
         </section>
 
-        {!incoming && <section className="card" aria-labelledby="h-r">
-          <div className="card-h"><h2 id="h-r">الردود الواردة</h2></div>
-          {l.replies.length === 0 ? (
-            <div className="pad"><p className="sub rp-h">لم يصل رد بعد. عند وصوله سجّله ككتاب وارد مرتبط بهذا الكتاب، فيصبح «تم الرد» تلقائياً.</p>
-              <Link className="btn btn-p" href={`/letters/new?reply_to=${l.id}`}>تسجيل الرد</Link></div>
-          ) : (
-            <ul className="list">
-              {l.replies.map(x => (
-                <li key={x.id}><Link className="li li-c" href={`/letters/${x.id}`}>
-                  <span className="li-m"><span className="li-t">{x.subject}</span><span className="xs">{x.number ? <>رقم <bdi dir="ltr">{x.number}</bdi> · </> : null}<bdi>{formatDate(x.letter_date)}</bdi></span></span>
-                  <Badge cls="b-neu">وارد</Badge>
-                </Link></li>
-              ))}
-            </ul>
-          )}
+        {root && <section className="card" aria-labelledby="h-r">
+          <div className="card-h"><h2 id="h-r">سلسلة المراسلات</h2><Badge cls="b-neu">{l.replies.length} {l.replies.length === 1 ? 'رد' : 'ردود'}</Badge></div>
+          <ol className="thr">
+            <li className={`thr-i thr-out${root.id === l.id ? ' cur' : ''}`}>
+              <span className="thr-dot" aria-hidden="true" />
+              <Link href={`/letters/${root.id}`} className="thr-b" aria-current={root.id === l.id ? 'page' : undefined}>
+                <span className="thr-k">صادر{root.id === l.id ? ' · هذا الكتاب' : ''}</span>
+                <span className="li-t">{root.subject}</span>
+                <span className="xs">{root.number ? <>رقم <bdi dir="ltr">{root.number}</bdi> · </> : null}<bdi>{formatDate(root.letter_date)}</bdi></span>
+              </Link>
+            </li>
+            {l.replies.map(x => (
+              <li key={x.id} className={`thr-i thr-in${x.id === l.id ? ' cur' : ''}`}>
+                <span className="thr-dot" aria-hidden="true" />
+                <Link href={`/letters/${x.id}`} className="thr-b" aria-current={x.id === l.id ? 'page' : undefined}>
+                  <span className="thr-k">رد وارد{x.id === l.id ? ' · هذا الكتاب' : ''}</span>
+                  <span className="li-t">{x.subject}</span>
+                  <span className="xs">{x.number ? <>رقم <bdi dir="ltr">{x.number}</bdi> · </> : null}<bdi>{formatDate(x.letter_date)}</bdi></span>
+                </Link>
+              </li>
+            ))}
+            {l.replies.length === 0 && (
+              <li className="thr-i thr-wait"><span className="thr-dot" aria-hidden="true" /><span className="thr-b"><span className="thr-k">بانتظار الرد</span><span className="xs">{wait !== null ? (wait === 0 ? 'أُرسل اليوم' : `منذ ${plural(wait)}`) : ''}</span></span></li>
+            )}
+          </ol>
+          <div className="pad"><Link className="btn btn-s" href={`/letters/new?reply_to=${root.id}`}><Icon name="plus" size={16} />{l.replies.length ? 'إضافة رد آخر' : 'إضافة كتاب رد'}</Link></div>
         </section>}
       </div>
     </>

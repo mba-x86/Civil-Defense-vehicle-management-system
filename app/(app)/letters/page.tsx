@@ -1,15 +1,16 @@
 import Link from 'next/link';
 import { Badge } from '@/components/Badge';
 import { Icon } from '@/components/Icon';
-import { DIRECTION_META, LETTER_META, daysSince, formatDate, plural, todayISO } from '@/lib/domain';
+import { KIND_META, LETTER_META, letterKind, daysSince, formatDate, plural, todayISO } from '@/lib/domain';
 import { getLetters } from '@/lib/queries';
 
 export const metadata = { title: 'الكتب والمراسلات' };
 
 const FILTERS = [
-  { k: '', l: 'الكل' }, { k: 'out', l: 'صادر' }, { k: 'in', l: 'وارد' }, { k: 'pending', l: 'بانتظار الرد' },
+  { k: '', l: 'الكل' }, { k: 'out', l: 'صادر' }, { k: 'pending', l: 'صادر بانتظار الرد' }, { k: 'reply', l: 'وارد رداً على صادر' }, { k: 'in', l: 'وارد' },
 ] as const;
-const match = (k: string, l: { direction: string; status: string }) => (k === 'out' || k === 'in' ? l.direction === k : k === 'pending' ? l.status === 'pending' : true);
+const match = (k: string, l: { direction: 'out' | 'in'; reply_to: string | null; status: string }) =>
+  !k ? true : k === 'pending' ? l.status === 'pending' : letterKind(l) === k;
 
 export default async function LettersPage({ searchParams }: { searchParams: Promise<{ f?: string }> }) {
   const { f = '' } = await searchParams;
@@ -24,9 +25,10 @@ export default async function LettersPage({ searchParams }: { searchParams: Prom
   return (
     <>
       <div className="ph">
-        <div><h1>الكتب والمراسلات</h1><p className="sub">كتب الصيانة المرتبطة بالمركبات ومتابعة الرد عليها.</p></div>
+        <div><h1>الكتب والمراسلات</h1><p className="sub">كل كتاب مرتبط بمركبة: صادر يُتابَع رده، ووارد مستقل أو رد على صادر.</p></div>
         <div className="acts">
           <Link className="btn btn-s" href="/letters/new?dir=in"><Icon name="plus" />كتاب وارد</Link>
+          <Link className="btn btn-s" href="/letters/new?dir=reply"><Icon name="plus" />رد على صادر</Link>
           <Link className="btn btn-p" href="/letters/new?dir=out"><Icon name="plus" />كتاب صادر</Link>
         </div>
       </div>
@@ -45,7 +47,8 @@ export default async function LettersPage({ searchParams }: { searchParams: Prom
         ) : (
           <ul className="lt">
             {rows.map(l => {
-              const m = l.direction === 'in' ? DIRECTION_META.in : LETTER_META[l.status];
+              const kind = letterKind(l);
+              const m = kind === 'out' ? LETTER_META[l.status] : KIND_META[kind];
               const wait = l.status === 'pending' ? daysSince(l.letter_date, today) : null;
               return (
                 <li key={l.id}>
@@ -53,7 +56,7 @@ export default async function LettersPage({ searchParams }: { searchParams: Prom
                     <span className="lt-v"><bdi className="vid">{l.vehicles?.code ?? '—'}</bdi><span className="xs">{l.vehicles?.stations?.name}</span></span>
                     <span className="lt-m">
                       <strong>{l.subject}</strong>
-                      <span className="xs"><b className={`dir dir-${l.direction}`}>{DIRECTION_META[l.direction].label}</b>{l.reply_to && byId.get(l.reply_to) ? <> · رد على <bdi>{byId.get(l.reply_to)!.number ?? byId.get(l.reply_to)!.subject}</bdi></> : null} · {l.number ? <>رقم <bdi dir="ltr">{l.number}</bdi> · </> : null}<bdi>{formatDate(l.letter_date)}</bdi>{l.recipient ? ` · ${l.recipient}` : ''}</span>
+                      <span className="xs"><b className={`dir dir-${l.direction}`}>{KIND_META[kind].short}</b>{l.reply_to && byId.get(l.reply_to) ? <> على <bdi>{byId.get(l.reply_to)!.number ?? byId.get(l.reply_to)!.subject}</bdi></> : null} · {l.number ? <>رقم <bdi dir="ltr">{l.number}</bdi> · </> : null}<bdi>{formatDate(l.letter_date)}</bdi>{l.recipient ? ` · ${l.recipient}` : ''}</span>
                     </span>
                     <span className="lt-s">
                       <Badge cls={m.badge}>{m.label}</Badge>

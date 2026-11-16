@@ -31,6 +31,6 @@ export type Letter = {
   status: LetterStatus; reply_to: string | null; notes: string | null; created_at: string;
 };
 export type LetterRow = Letter & { vehicles: { code: string; plate: string | null; vehicle_types: { name: string } | null; stations: { name: string } | null } | null };
-export type LetterRef = { id: string; number: string | null; subject: string; letter_date: string };
-/** `parent` is the outgoing letter this one answers; `replies` are the incoming letters that answer this outgoing one. */
+export type LetterRef = { id: string; number: string | null; subject: string; letter_date: string; direction: LetterDirection; status: LetterStatus };
+/** `parent`: the outgoing letter this reply answers. `replies`: every reply in the thread (to this letter, or to its parent when this is a reply). */
 export type LetterDetail = LetterRow & { letter_files: LetterFile[]; maintenance_orders: { id: string; finished_at: string | null }[]; parent: LetterRef | null; replies: LetterRef[] };

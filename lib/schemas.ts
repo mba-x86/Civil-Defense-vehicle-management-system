@@ -74,7 +74,7 @@ export function parseFiles(json: string | undefined, letterId: string) {
 }
 
 export const letterSchema = z.object({
-  direction: z.enum(['out', 'in']).default('out'),
+  kind: z.enum(['out', 'in', 'reply']).default('out'),
   vehicle_id: z.uuid('اختر المركبة'),
   number: text(60),
   subject: reqText('موضوع الكتاب', 3, 200),
@@ -82,4 +82,4 @@ export const letterSchema = z.object({
   letter_date: z.iso.date('تاريخ الكتاب مطلوب'),
   notes: text(1000),
   reply_to: z.preprocess(v => (v === '' || v == null ? null : v), z.uuid().nullable()),
-});
+}).refine(d => d.kind !== 'reply' || !!d.reply_to, { path: ['reply_to'], message: 'اختر الكتاب الصادر الذي يرد عليه هذا الكتاب' });

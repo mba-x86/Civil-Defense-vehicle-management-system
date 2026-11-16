@@ -17,6 +17,14 @@ export function statusMeta(status: VehicleStatus, running = false): { label: str
 }
 
 export const LETTER_META = { pending: { label: 'بانتظار الرد', badge: 'b-warn' }, replied: { label: 'تم الرد', badge: 'b-ok' }, received: { label: 'مستلم', badge: 'b-neu' } } as const;
+export type LetterKind = 'out' | 'in' | 'reply';
+/** Outgoing; incoming on its own; or incoming that answers an outgoing letter. */
+export const letterKind = (l: { direction: 'out' | 'in'; reply_to: string | null }): LetterKind => (l.direction === 'out' ? 'out' : l.reply_to ? 'reply' : 'in');
+export const KIND_META: Record<LetterKind, { label: string; short: string; badge: string }> = {
+  out: { label: 'صادر', short: 'صادر', badge: 'b-info' },
+  in: { label: 'وارد', short: 'وارد', badge: 'b-neu' },
+  reply: { label: 'وارد · رد على صادر', short: 'رد وارد', badge: 'b-ok' },
+};
 export const DIRECTION_META = { out: { label: 'صادر', badge: 'b-info' }, in: { label: 'وارد', badge: 'b-neu' } } as const;
 
 /** Whole days since a plain date (never negative). */
