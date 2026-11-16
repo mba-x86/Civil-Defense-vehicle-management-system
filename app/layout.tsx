@@ -16,7 +16,7 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
-  themeColor: '#0F1B2D',
+  themeColor: '#13202F',
 };
 
 // Restores the sidebar state before first paint so the layout never flashes.
