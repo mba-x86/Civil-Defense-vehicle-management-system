@@ -93,9 +93,9 @@ describe('letters', () => {
   it('daysSince and running status', () => {
     expect(daysSince('2026-11-10', '2026-11-16')).toBe(6);
     expect(daysSince('2026-11-20', '2026-11-16')).toBe(0);
-    expect(statusMeta('maintenance', true).label).toBe('في الصيانة · تعمل');
+    expect(statusMeta('maintenance', true).label).toBe('في الصيانة · عاملة');
     expect(statusMeta('maintenance', false).label).toBe('في الصيانة');
-    expect(runMeta(true).label).toBe('شغالة');
+    expect(runMeta(true).label).toBe('عاملة');
     expect(runMeta(false).label).toBe('متوقفة');
   });
 });

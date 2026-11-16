@@ -40,9 +40,9 @@ export default async function Dashboard() {
   const late = orders.filter(o => o.expected_date && o.expected_date < today).length;
 
   const kpis: { label: string; v: number; sub: string; href: string; icon: IconName; tone: string }[] = [
-    { label: 'إجمالي المركبات', v: total, sub: `${fleet.filter(v => v.is_running).length} شغالة · ${fleet.filter(v => !v.is_running).length} متوقفة`, href: '/vehicles', icon: 'truck', tone: 'info' },
+    { label: 'إجمالي المركبات', v: total, sub: `${fleet.filter(v => v.is_running).length} عاملة · ${fleet.filter(v => !v.is_running).length} متوقفة`, href: '/vehicles', icon: 'truck', tone: 'info' },
     { label: 'جاهزة للخدمة', v: ready, sub: `${pct(ready)}% من الأسطول`, href: '/vehicles?status=ready', icon: 'check', tone: 'ok' },
-    { label: 'في الصيانة', v: maint, sub: [late ? `${late} متأخرة عن الموعد` : 'لا تأخير', running ? `${running} منها تعمل` : ''].filter(Boolean).join(' · '), href: '/maintenance', icon: 'wrench', tone: 'warn' },
+    { label: 'في الصيانة', v: maint, sub: [late ? `${late} متأخرة عن الموعد` : 'لا تأخير', running ? `${running} منها عاملة` : ''].filter(Boolean).join(' · '), href: '/maintenance', icon: 'wrench', tone: 'warn' },
     { label: 'خارج الخدمة', v: out, sub: `${pct(out)}% من الأسطول`, href: '/vehicles?status=out_of_service', icon: 'ban', tone: 'bad' },
   ];
 

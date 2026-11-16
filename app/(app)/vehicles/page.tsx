@@ -74,7 +74,7 @@ export default async function VehiclesPage({ searchParams }: { searchParams: SP 
           </div>
           <div className="fld" style={{ flex: '1 1 130px' }}>
             <label className="lbl" htmlFor="run">التشغيل</label>
-            <select id="run" name="run" className="in" defaultValue={run}><option value="">الكل</option><option value="1">شغالة</option><option value="0">متوقفة</option></select>
+            <select id="run" name="run" className="in" defaultValue={run}><option value="">الكل</option><option value="1">عاملة</option><option value="0">متوقفة</option></select>
           </div>
           <div className="acts"><button className="btn btn-p" type="submit"><Icon name="search" />تطبيق</button>{filtered && <Link className="btn btn-s" href="/vehicles">مسح</Link>}</div>
         </form>

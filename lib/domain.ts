@@ -9,11 +9,11 @@ export const STATUS_META: Record<VehicleStatus, { label: string; badge: string }
   out_of_service: { label: 'خارج الخدمة', badge: 'b-bad' },
 };
 
-export const RUN_META = { true: { label: 'شغالة', badge: 'b-ok' }, false: { label: 'متوقفة', badge: 'b-bad' } } as const;
+export const RUN_META = { true: { label: 'عاملة', badge: 'b-ok' }, false: { label: 'متوقفة', badge: 'b-bad' } } as const;
 export const runMeta = (running: boolean) => RUN_META[running ? 'true' : 'false'];
 
 export function statusMeta(status: VehicleStatus, running = false): { label: string; badge: string } {
-  return status === 'maintenance' && running ? { label: 'في الصيانة · تعمل', badge: 'b-warn' } : STATUS_META[status];
+  return status === 'maintenance' && running ? { label: 'في الصيانة · عاملة', badge: 'b-warn' } : STATUS_META[status];
 }
 
 export const LETTER_META = { pending: { label: 'بانتظار الرد', badge: 'b-warn' }, replied: { label: 'تم الرد', badge: 'b-ok' }, received: { label: 'مستلم', badge: 'b-neu' } } as const;

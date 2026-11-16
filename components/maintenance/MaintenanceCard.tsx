@@ -29,7 +29,7 @@ export function MaintenanceCard({ o, today }: { o: OrderRow; today: string }) {
         <div className="mc-badges">
           <KindBadge k={o.kind} />
           <PriorityBadge p={o.priority} />
-          <Badge cls={o.running ? 'b-ok' : 'b-neu'}>{o.running ? 'المركبة تعمل' : 'المركبة متوقفة'}</Badge>
+          <Badge cls={o.running ? 'b-ok' : 'b-neu'}>{o.running ? 'المركبة عاملة' : 'المركبة متوقفة'}</Badge>
           {late && <Badge cls="b-bad" icon="clock">متأخرة</Badge>}
         </div>
       </header>

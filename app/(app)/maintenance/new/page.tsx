@@ -35,7 +35,7 @@ export default async function SendToMaintenance({ searchParams }: { searchParams
                 <Field name="kind" label="نوع الصيانة" required initial="corrective" options={opts(KIND_LABEL)} />
                 <Field name="priority" label="الأولوية" required initial="normal" options={opts(PRIORITY_LABEL)} />
               </div>
-              <Field name="running" label="حالة المركبة أثناء الصيانة" required initial="no" hint="اختر «تعمل» إذا كان العطل جزئياً (مثل إنارة) والمركبة ما زالت في الخدمة." options={[{ value: 'no', label: 'متوقفة عن العمل' }, { value: 'yes', label: 'تعمل (عطل جزئي)' }]} />
+              <Field name="running" label="حالة المركبة أثناء الصيانة" required initial="no" hint="اختر «عاملة» إذا كان العطل جزئياً (مثل إنارة) والمركبة ما زالت في الخدمة." options={[{ value: 'no', label: 'متوقفة عن العمل' }, { value: 'yes', label: 'عاملة (عطل جزئي)' }]} />
               <Field name="description" label="وصف العطل أو العمل المطلوب" required rows={4} placeholder="مثال: تسرّب زيت من علبة التروس، صوت غير طبيعي عند التبديل." />
             </FormSection>
             <FormSection n={3} title="الورشة والموعد" hint="اختياري، ويمكن تعديله لاحقاً.">

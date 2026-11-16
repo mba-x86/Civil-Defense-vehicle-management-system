@@ -35,7 +35,7 @@ export function MaintenanceActions({ o }: { o: OrderRow }) {
       </div>
       <form action={setRunning}>
         <input type="hidden" name="order_id" value={o.id} /><input type="hidden" name="running" value={o.running ? 'no' : 'yes'} />
-        <button className="btn btn-s" type="submit">{o.running ? 'تسجيلها متوقفة' : 'تسجيلها تعمل'}</button>
+        <button className="btn btn-s" type="submit">{o.running ? 'تسجيلها متوقفة' : 'تسجيلها عاملة'}</button>
       </form>
       <Link className="btn btn-t mc-nav" href={`/vehicles/${o.vehicle_id}`}>ملف المركبة</Link>
     </div>
