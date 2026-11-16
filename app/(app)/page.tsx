@@ -1,4 +1,3 @@
-import { Hero } from '@/components/dashboard/Hero';
 import Link from 'next/link';
 import { Badge } from '@/components/Badge';
 import { CountUp } from '@/components/CountUp';
@@ -55,13 +54,15 @@ export default async function Dashboard() {
 
   return (
     <>
-      <Hero today={formatDate(today)} total={total} pct={pct(ready)} running={fleet.filter(v => v.is_running).length} stopped={fleet.filter(v => !v.is_running).length}
-        maint={maint} pendingLetters={pending.length} lateOrders={late} critical={critical}
-        fleet={fleet.map(v => ({ id: v.id, code: v.code, status: v.status, running: v.is_running }))} />
-      <div className="acts hero-acts">
-        <Link className="btn btn-s" href="/vehicles/new"><Icon name="plus" />إضافة مركبة</Link>
-        <Link className="btn btn-s" href="/letters/new"><Icon name="mail" />كتاب جديد</Link>
-        <Link className="btn btn-p" href="/maintenance/new"><Icon name="wrench" />إرسال للصيانة</Link>
+      <div className="ph">
+        <div>
+          <h1>لوحة التحكم</h1>
+          <p className="sub"><bdi>{formatDate(today)}</bdi></p>
+        </div>
+        <div className="acts">
+          <Link className="btn btn-s" href="/vehicles/new"><Icon name="plus" />إضافة مركبة</Link>
+          <Link className="btn btn-p" href="/maintenance/new"><Icon name="wrench" />إرسال للصيانة</Link>
+        </div>
       </div>
 
       <section className="kpis" aria-label="مؤشرات الأسطول">
