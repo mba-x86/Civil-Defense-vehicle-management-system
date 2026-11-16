@@ -95,13 +95,13 @@ export async function buildReport(key: ReportKey, station?: string): Promise<Rep
           columns: [
             { key: 'code', label: 'رقم المركبة' }, { key: 'type', label: 'النوع' }, { key: 'unit', label: 'الوحدة' },
             { key: 'kind', label: 'نوع العمل' }, { key: 'priority', label: 'الأولوية' }, { key: 'stage', label: 'المرحلة' },
-            { key: 'workshop', label: 'الورشة' }, { key: 'start', label: 'تاريخ الدخول' }, { key: 'days', label: 'المدة' },
+            { key: 'workshop', label: 'الورشة' }, { key: 'ws_phone', label: 'هاتف الورشة' }, { key: 'start', label: 'تاريخ الدخول' }, { key: 'days', label: 'المدة' },
             { key: 'expected', label: 'الموعد المتوقع' }, { key: 'run', label: 'التشغيل' }, { key: 'letter', label: 'الكتاب' },
           ],
           rows: list.map(o => ({
             code: o.vehicles?.code ?? '—', type: o.vehicles?.vehicle_types?.name ?? '—', unit: o.vehicles?.stations?.name ?? '—',
             kind: KIND_LABEL[o.kind], priority: PRIORITY_LABEL[o.priority], stage: `${o.stage}/5 · ${STAGES[o.stage - 1]}`,
-            workshop: o.workshop ?? '—', start: formatDate(o.started_at), days: plural(daysInWorkshop(o.started_at)),
+            workshop: o.workshops ? `${o.workshops.name} — ${o.workshops.address}` : o.workshop ?? '—', ws_phone: o.workshops?.phone ?? '—', start: formatDate(o.started_at), days: plural(daysInWorkshop(o.started_at)),
             expected: o.expected_date ? `${formatDate(o.expected_date)}${late(o) ? ' (متأخرة)' : ''}` : 'غير محدد',
             run: o.running ? 'عاملة' : 'متوقفة', letter: o.letters ? (o.letters.number ?? o.letters.subject) : '—',
           })),

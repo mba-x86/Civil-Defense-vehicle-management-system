@@ -49,7 +49,9 @@ export function MaintenanceCard({ o, today }: { o: OrderRow; today: string }) {
             sub={due === null ? undefined : late ? `متأخرة ${plural(due)}` : due === 0 ? 'اليوم' : `بعد ${plural(due)}`}>
             {o.expected_date && <bdi>{formatDate(o.expected_date)}</bdi>}
           </DetailField>
-          <DetailField label="الورشة">{o.workshop}</DetailField>
+          <DetailField label="الورشة" sub={o.workshops ? o.workshops.address : undefined}>
+            {o.workshops ? <>{o.workshops.name} · <a href={`tel:${o.workshops.phone.replace(/\s/g, '')}`} dir="ltr">{o.workshops.phone}</a></> : o.workshop}
+          </DetailField>
           {o.letter_id && <DetailField label="الكتاب المرتبط"><Link href={`/letters/${o.letter_id}`}>{o.letters?.number ? <>رقم <bdi dir="ltr">{o.letters.number}</bdi></> : o.letters?.subject}</Link></DetailField>}
         </dl>
       </div>

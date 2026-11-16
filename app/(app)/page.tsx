@@ -65,7 +65,7 @@ export default async function Dashboard() {
                         <td data-l="المركبة"><Link href={`/vehicles/${o.vehicle_id}`} className="code">{o.vehicles?.code}</Link><span className="dt-sub">{o.vehicles?.vehicle_types?.name} · {o.vehicles?.stations?.name?.replace(/^مركز\s+/, '')}</span></td>
                         <td data-l="نوع العمل">{KIND_LABEL[o.kind]}{o.priority !== 'normal' && <span className={`dt-pr pr-${o.priority}`}>{PRIORITY_LABEL[o.priority]}</span>}</td>
                         <td data-l="المرحلة"><span className="dt-stage"><span className="segs" role="img" aria-label={`المرحلة ${o.stage} من 5`}>{STAGES.map((_, i) => <span key={i} className={`sg${i < o.stage ? ' on' : ''}`} />)}</span>{STAGES[o.stage - 1]}</span></td>
-                        <td data-l="الورشة">{o.workshop ?? <span className="dt-none">—</span>}</td>
+                        <td data-l="الورشة">{o.workshop ?? <span className="dt-none">—</span>}{o.workshops && <span className="dt-sub"><bdi dir="ltr">{o.workshops.phone}</bdi></span>}</td>
                         <td data-l="المدة" className="num">{plural(daysInWorkshop(o.started_at))}</td>
                         <td data-l="الموعد المتوقع">{o.expected_date ? <span className={isLate ? 'dt-bad' : undefined}><bdi>{formatDate(o.expected_date)}</bdi>{isLate && ' · متأخرة'}</span> : <span className="dt-none">غير محدد</span>}</td>
                         <td data-l="التشغيل">{o.running ? <span className="run run-on">عاملة</span> : <span className="dt-none">متوقفة</span>}</td>

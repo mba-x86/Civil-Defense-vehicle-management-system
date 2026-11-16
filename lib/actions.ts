@@ -4,10 +4,10 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { getMe, roleOf } from '@/lib/auth';
-import { ALLOWED_MIME, MAX_FILE, MAX_FILES, fieldErrors, finishSchema, letterSchema, parseFiles, refSchemas, sendSchema, vehicleSchema } from '@/lib/schemas';
+import { ALLOWED_MIME, MAX_FILE, MAX_FILES, fieldErrors, finishSchema, letterSchema, parseFiles, newWorkshopSchema, refSchemas, sendSchema, vehicleSchema } from '@/lib/schemas';
 import type { FormState } from '@/lib/types';
 
-const REF_PATH = { vehicle_types: '/types', stations: '/stations' } as const;
+const REF_PATH = { vehicle_types: '/types', stations: '/stations', workshops: '/workshops' } as const;
 type RefTable = keyof typeof REF_PATH;
 
 function raw(fd: FormData): Record<string, string> {
@@ -126,12 +126,27 @@ export async function startMaintenance(_: FormState, fd: FormData): Promise<Form
   const supabase = await createClient();
   const { data: v } = await supabase.from('vehicles').select('status').eq('id', d.vehicle_id).single();
   if (v?.status === 'maintenance') return { error: 'هذه المركبة في الصيانة بالفعل', values };
-  const { error } = await supabase.rpc('start_maintenance', {
+  // Workshop: chosen from the directory, or registered here with its phone and address.
+  let ws: { id: string; name: string } | null = null;
+  if (d.workshop_id === 'new') {
+    const w = newWorkshopSchema.safeParse(values);
+    if (!w.success) return { fieldErrors: fieldErrors(w.error), values };
+    const { data: created, error: wErr } = await supabase.from('workshops')
+      .insert({ name: w.data.ws_name, phone: w.data.ws_phone, address: w.data.ws_address }).select('id, name').single();
+    if (wErr) return wErr.code === '23505' ? { fieldErrors: { ws_name: 'ورشة بهذا الاسم مسجّلة؛ اخترها من القائمة' }, values } : { error: dbMessage(wErr), values };
+    ws = created;
+  } else if (d.workshop_id) {
+    const { data: found } = await supabase.from('workshops').select('id, name').eq('id', d.workshop_id).maybeSingle();
+    if (!found) return { fieldErrors: { workshop_id: 'الورشة غير موجودة' }, values };
+    ws = found;
+  }
+  const { data: orderId, error } = await supabase.rpc('start_maintenance', {
     p_vehicle: d.vehicle_id, p_kind: d.kind, p_priority: d.priority,
-    p_description: d.description, p_workshop: d.workshop, p_expected: d.expected_date,
+    p_description: d.description, p_workshop: ws?.name ?? null, p_expected: d.expected_date,
     p_running: d.running === 'yes', p_letter: d.letter_id,
   });
   if (error) return { error: dbMessage(error), values };
+  if (ws) await supabase.from('maintenance_orders').update({ workshop_id: ws.id }).eq('id', orderId as string);
   revalidatePath('/', 'layout');
   redirect('/maintenance');
 }

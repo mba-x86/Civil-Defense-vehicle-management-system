@@ -716,3 +716,6 @@ a.thr-b:hover { border-color: var(--bd-strong); background: var(--muted); color:
 .sb-me span { font-size: 11.5px; color: var(--nav-tx2); }
 html[data-nav=collapsed] .sb-me { display: none; }
 .in-ro { display: flex; align-items: center; background: var(--muted); color: var(--tx2); border-color: var(--bd); }
+.ws-card { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; margin: 0; padding: 10px 12px; border: 1px solid var(--bd); border-radius: var(--r-md); background: var(--muted); font-size: 13px; }
+.ws-card > div { display: contents; } .ws-card dt { color: var(--tx2); } .ws-card dd { margin: 0; }
+.ws-new { display: flex; flex-direction: column; gap: 12px; padding: 12px; border: 1px dashed var(--bd-strong); border-radius: var(--r-md); }

@@ -5,13 +5,14 @@ import { SendFields } from '@/components/letters/SendFields';
 import type { PickVehicle } from '@/components/VehiclePicker';
 import { startMaintenance } from '@/lib/actions';
 import { KIND_LABEL, PRIORITY_LABEL } from '@/lib/domain';
-import { getFleet, getUnlinkedLetters } from '@/lib/queries';
+import { getFleet, getUnlinkedLetters, getWorkshops } from '@/lib/queries';
+import { WorkshopFields } from '@/components/maintenance/WorkshopFields';
 
 export const metadata = { title: 'إرسال مركبة للصيانة' };
 
 export default async function SendToMaintenance({ searchParams }: { searchParams: Promise<{ vehicle?: string; letter?: string }> }) {
   const { vehicle, letter } = await searchParams;
-  const [fleet, letters] = await Promise.all([getFleet(), getUnlinkedLetters()]);
+  const [fleet, letters, workshops] = await Promise.all([getFleet(), getUnlinkedLetters(), getWorkshops()]);
   const eligible = fleet.filter(v => v.status !== 'maintenance');
   const picks: PickVehicle[] = eligible.map(v => ({
     id: v.id, code: v.code, plate: v.plate, type: v.vehicle_types?.name ?? '', station: v.stations?.name ?? '',
@@ -38,11 +39,9 @@ export default async function SendToMaintenance({ searchParams }: { searchParams
               <Field name="running" label="حالة المركبة أثناء الصيانة" required initial="no" hint="اختر «عاملة» إذا كان العطل جزئياً (مثل إنارة) والمركبة ما زالت في الخدمة." options={[{ value: 'no', label: 'متوقفة عن العمل' }, { value: 'yes', label: 'عاملة (عطل جزئي)' }]} />
               <Field name="description" label="وصف العطل أو العمل المطلوب" required rows={4} placeholder="مثال: تسرّب زيت من علبة التروس، صوت غير طبيعي عند التبديل." />
             </FormSection>
-            <FormSection n={3} title="الورشة والموعد" hint="اختياري، ويمكن تعديله لاحقاً.">
-              <div className="grid-2">
-                <Field name="workshop" label="الورشة" placeholder="اسم الورشة" />
-                <Field name="expected_date" label="الموعد المتوقع للانتهاء" type="date" />
-              </div>
+            <FormSection n={3} title="الورشة والموعد" hint="اختياري. الورشة الجديدة تتطلب رقم هاتف وعنواناً.">
+              <WorkshopFields workshops={workshops} />
+              <Field name="expected_date" label="الموعد المتوقع للانتهاء" type="date" />
             </FormSection>
           </FormShell>
         )}

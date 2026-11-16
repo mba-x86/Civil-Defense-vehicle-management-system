@@ -16,6 +16,7 @@ const int = (min: number, max: number, label: string) =>
 export const refSchemas = {
   vehicle_types: z.object({ name: reqText('اسم النوع', 2, 80), description: text(300) }),
   stations: z.object({ name: reqText('اسم المركز', 2, 80), governorate: text(80), phone: text(30) }),
+  workshops: z.object({ name: reqText('اسم الورشة', 2, 120), phone: reqText('رقم الهاتف', 6, 30), address: reqText('العنوان', 3, 200), notes: text(500) }),
 };
 
 export const vehicleSchema = z.object({
@@ -35,7 +36,7 @@ export const sendSchema = z.object({
   kind: z.enum(['periodic', 'corrective', 'emergency']),
   priority: z.enum(['normal', 'high', 'urgent']),
   description: reqText('وصف العطل أو العمل', 3, 1000),
-  workshop: text(120),
+  workshop_id: z.union([z.literal('').transform(() => null), z.literal('new'), z.uuid()]).default(null),
   expected_date: date,
   running: z.enum(['yes', 'no']).default('no'),
   letter_id: z.union([z.literal('').transform(() => null), z.uuid()]).default(null),
@@ -83,3 +84,11 @@ export const letterSchema = z.object({
   notes: text(1000),
   reply_to: z.preprocess(v => (v === '' || v == null ? null : v), z.uuid().nullable()),
 }).refine(d => d.kind !== 'reply' || !!d.reply_to, { path: ['reply_to'], message: 'اختر الكتاب الصادر الذي يرد عليه هذا الكتاب' });
+
+/** A workshop registered from the maintenance form: phone and address are mandatory. */
+export const newWorkshopSchema = z.object({
+  ws_name: reqText('اسم الورشة', 2, 120),
+  ws_phone: z.string().trim().min(1, 'رقم الهاتف مطلوب')
+    .transform(v => v.replace(/[\u0660-\u0669]/g, d => String(d.charCodeAt(0) - 0x660)).replace(/[\u06F0-\u06F9]/g, d => String(d.charCodeAt(0) - 0x6f0)).replace(/\s+/g, ' ')).pipe(z.string().regex(/^[+\d][\d\s-]{5,29}$/, 'رقم هاتف غير صالح')),
+  ws_address: reqText('عنوان الورشة', 3, 200),
+});

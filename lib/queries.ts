@@ -1,9 +1,9 @@
 import { cache } from 'react';
 import { createClient } from '@/lib/supabase/server';
-import type { LetterDetail, LetterRow, OrderRow, Station, VehicleRow, VehicleType } from '@/lib/types';
+import type { Workshop, LetterDetail, LetterRow, OrderRow, Station, VehicleRow, VehicleType } from '@/lib/types';
 
 const VEHICLE_SELECT = '*, vehicle_types(name), stations(name)';
-const ORDER_SELECT = '*, vehicles(code, plate, vehicle_types(name), stations(name)), letters(number, subject), maintenance_stage_notes(id, stage, note, created_at)';
+const ORDER_SELECT = '*, workshops(name, phone, address), vehicles(code, plate, vehicle_types(name), stations(name)), letters(number, subject), maintenance_stage_notes(id, stage, note, created_at)';
 const LETTER_SELECT = '*, vehicles(code, plate, vehicle_types(name), stations(name))';
 
 function check<T>(res: { data: T | null; error: { message: string } | null }, what: string): T {
@@ -20,6 +20,11 @@ export const getFleet = cache(async (): Promise<VehicleRow[]> => {
 export const getTypes = cache(async (): Promise<VehicleType[]> => {
   const s = await createClient();
   return check(await s.from('vehicle_types').select('*').order('name'), 'types');
+});
+
+export const getWorkshops = cache(async (): Promise<Workshop[]> => {
+  const s = await createClient();
+  return check(await s.from('workshops').select('*').order('name'), 'workshops') as Workshop[];
 });
 
 export const getStations = cache(async (): Promise<Station[]> => {

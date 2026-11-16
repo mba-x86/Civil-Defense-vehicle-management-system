@@ -18,6 +18,7 @@ const GROUPS: { title: string; items: { href: string; label: string; icon: IconN
   { title: 'الإعدادات', items: [
     { href: '/types', label: 'أنواع المركبات', icon: 'layers', admin: true },
     { href: '/stations', label: 'الوحدات والمراكز', icon: 'pin', admin: true },
+    { href: '/workshops', label: 'الورشات', icon: 'wrench', admin: true },
     { href: '/users', label: 'المستخدمون والصلاحيات', icon: 'users', admin: true },
   ] },
 ];

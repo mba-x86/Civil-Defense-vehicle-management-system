@@ -10,8 +10,8 @@ type Col = { name: string; label: string; required?: boolean; dir?: 'ltr' | 'rtl
 type Row = { id: string } & Record<string, unknown>;
 
 /** List + add/edit popup (native <dialog>) shared by vehicle types and stations. */
-export function RefManager({ title, singular, icon, cols, rows, counts, error, save, remove }: {
-  title: string; singular: string; icon: IconName; cols: Col[]; rows: Row[]; counts: Record<string, number>; error?: string;
+export function RefManager({ title, singular, icon, cols, rows, counts, countLabel = 'مركبة', error, save, remove }: {
+  title: string; singular: string; icon: IconName; cols: Col[]; rows: Row[]; counts: Record<string, number>; countLabel?: string; error?: string;
   save: (s: FormState, fd: FormData) => Promise<FormState>;
   remove: (fd: FormData) => Promise<void>;
 }) {
@@ -43,7 +43,7 @@ export function RefManager({ title, singular, icon, cols, rows, counts, error, s
                 <li key={r.id} className="li">
                   <div className="li-m"><span className="li-t">{String(r.name)}</span>
                     <span className="xs">{cols.slice(1).map(c => r[c.name]).filter(Boolean).join(' · ')}</span></div>
-                  <span className="badge b-neu">{n} مركبة</span>
+                  <span className="badge b-neu">{n} {countLabel}</span>
                   <button type="button" className="btn btn-s btn-sm" onClick={() => open(r)}>تعديل</button>
                   <form action={remove}><input type="hidden" name="id" value={r.id} />
                     {n > 0

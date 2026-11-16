@@ -1,6 +1,7 @@
 import type { VehicleStatus } from '@/lib/domain';
 
 export type RefRow = { id: string; name: string };
+export type Workshop = { id: string; name: string; phone: string; address: string; notes: string | null };
 export type VehicleType = RefRow & { description: string | null };
 export type Station = RefRow & { governorate: string | null; phone: string | null };
 
@@ -14,7 +15,7 @@ export type VehicleRow = Vehicle & { vehicle_types: { name: string } | null; sta
 
 export type OrderRow = {
   id: string; vehicle_id: string; kind: 'periodic' | 'corrective' | 'emergency';
-  priority: 'normal' | 'high' | 'urgent'; description: string; workshop: string | null;
+  priority: 'normal' | 'high' | 'urgent'; description: string; workshop: string | null; workshop_id: string | null; workshops: Pick<Workshop, 'name' | 'phone' | 'address'> | null;
   expected_date: string | null; stage: number; started_at: string; finished_at: string | null;
   running: boolean; letter_id: string | null; letters: { number: string | null; subject: string } | null; maintenance_stage_notes: StageNote[];
   vehicles: { code: string; plate: string | null; vehicle_types: { name: string } | null; stations: { name: string } | null } | null;
