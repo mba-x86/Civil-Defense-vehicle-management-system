@@ -510,3 +510,6 @@ a.kpi:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(15, 23, 4
 .run::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 .run-on { color: var(--ok); } .run-off { color: var(--bad); }
 .v-status { display: flex; flex-direction: column; align-items: flex-start; }
+
+.brand-logo { flex: none; width: 40px; height: auto; border-radius: 10px; background: #fff; padding: 3px; object-fit: contain; }
+.mbrand .brand-logo { width: 30px; padding: 2px; border-radius: 8px; }

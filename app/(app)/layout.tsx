@@ -16,7 +16,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="app">
       <aside className="sb" id="sidebar">
         <div className="brand">
-          <span className="brand-m" aria-hidden="true"><Icon name="shield" size={20} /></span>
+          <img className="brand-logo" src="/logo.png" alt="" width={40} height={43} />
           <div className="brand-t"><b>{BRAND.title}</b><span>{BRAND.subtitle}</span></div>
         </div>
         <Nav />
@@ -26,7 +26,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <div className="main">
         <div className="topbar">
           <NavToggle />
-          <span className="mbrand"><span className="brand-m" aria-hidden="true"><Icon name="shield" size={18} /></span>{BRAND.title}</span>
+          <span className="mbrand"><img className="brand-logo" src="/logo.png" alt="" width={32} height={35} />{BRAND.title}</span>
           <span className="grow" />
           <Link className="btn btn-s" href="/#alerts" aria-label={`مركبات تحتاج انتباه: ${alerts.length}، منها ${critical} حرجة`}>
             <Icon name="bell" /><span>{alerts.length}</span>

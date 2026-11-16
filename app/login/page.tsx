@@ -2,7 +2,6 @@
 
 import { useActionState } from 'react';
 import { signIn } from '@/lib/actions';
-import { Icon } from '@/components/Icon';
 import { BRAND } from '@/lib/brand';
 
 export default function LoginPage() {
@@ -11,7 +10,7 @@ export default function LoginPage() {
     <main className="login">
       <div className="card" dir="rtl">
         <div className="brand" style={{ padding: 0, color: 'var(--tx)' }}>
-          <span className="brand-m"><Icon name="shield" size={20} /></span>
+          <img className="brand-logo" src="/logo.png" alt="شعار الدفاع المدني الفلسطيني" width={64} height={69} style={{ width: 64 }} />
           <div><b>{BRAND.title}</b><span style={{ color: 'var(--tx2)' }}>{BRAND.subtitle}</span></div>
         </div>
         <form action={action} className="fcol" noValidate>
