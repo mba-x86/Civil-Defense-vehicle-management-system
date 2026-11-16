@@ -90,7 +90,7 @@ export default async function VehiclesPage({ searchParams }: { searchParams: SP 
             <div className="vrow vhead" aria-hidden="true">{['المركبة', 'النوع / المركز', 'الحالة', 'التأمين', 'الترخيص', 'الصيانة القادمة', ''].map((h, i) => <span key={i}>{h}</span>)}</div>
             {rows.map(v => {
               const ins = docLevel(v.insurance_expiry, today), lic = docLevel(v.license_expiry, today), svc = docLevel(v.next_service_date, today);
-              const svcNote = svc.level === 'expired' ? 'متأخرة' : docNote(svc.level, svc.days).replace('ينتهي', 'بعد').replace('ساري', 'غير قريبة');
+              const svcNote = svc.level === 'expired' ? 'متأخرة' : docNote(svc.level, svc.days).replace('ينتهي خلال', 'بعد').replace('ينتهي اليوم', 'اليوم').replace('ساري', 'غير قريبة');
               return (
                 <div key={v.id} className="vrow" role="listitem">
                   <span className="v-id"><Link className="vid" href={`/vehicles/${v.id}`}><bdi>{v.code}</bdi></Link><br /><span className="xs"><bdi>{v.plate ?? '—'}</bdi></span></span>
