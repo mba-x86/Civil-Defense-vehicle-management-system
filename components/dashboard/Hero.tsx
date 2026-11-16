@@ -1,14 +1,12 @@
 import Link from 'next/link';
 import { Icon } from '@/components/Icon';
 import { BRAND } from '@/lib/brand';
-import { stationLabels } from '@/lib/domain';
 
 type Status = 'ready' | 'maintenance' | 'out_of_service';
-export type BoardVehicle = { id: string; code: string; status: Status; running: boolean; stationId: string };
-export type BoardStation = { id: string; name: string };
+export type BoardVehicle = { status: Status; running: boolean };
 
 type Props = {
-  today: string; vehicles: BoardVehicle[]; stations: BoardStation[];
+  today: string; vehicles: BoardVehicle[];
   pendingLetters: number; lateOrders: number; critical: number;
 };
 
@@ -18,10 +16,6 @@ const verdict = (p: number, total: number) =>
     : p >= 60 ? { t: 'جاهزية متوسطة', c: 'gv-warn' }
     : { t: 'جاهزية منخفضة', c: 'gv-bad' };
 
-const cellKind = (v: BoardVehicle) =>
-  v.status === 'ready' ? 'k-ready' : v.status === 'out_of_service' ? 'k-out' : v.running ? 'k-run' : 'k-maint';
-const cellLabel = (v: BoardVehicle) =>
-  v.status === 'ready' ? 'جاهزة' : v.status === 'out_of_service' ? 'خارج الخدمة' : v.running ? 'في الصيانة وعاملة' : 'في الصيانة ومتوقفة';
 
 /** 240° arc gauge with a flat value arc in the status colour. */
 function Gauge({ pct }: { pct: number }) {
@@ -45,7 +39,7 @@ function Gauge({ pct }: { pct: number }) {
   );
 }
 
-export function Hero({ today, vehicles, stations, pendingLetters, lateOrders, critical }: Props) {
+export function Hero({ today, vehicles, pendingLetters, lateOrders, critical }: Props) {
   const total = vehicles.length;
   const ready = vehicles.filter(v => v.status === 'ready').length;
   const maint = vehicles.filter(v => v.status === 'maintenance').length;
@@ -63,10 +57,6 @@ export function Hero({ today, vehicles, stations, pendingLetters, lateOrders, cr
     { l: 'كتب بانتظار الرد', n: pendingLetters, s: <><em>{critical}</em> تنبيه حرج</>, href: '/letters?f=pending', acc: 'var(--info-bd)' },
   ];
 
-  const rows = stations
-    .map(st => ({ ...st, vs: vehicles.filter(x => x.stationId === st.id) }))
-    .filter(st => st.vs.length > 0);
-  const label = stationLabels(rows.map(r => r.name));
 
   return (
     <section className="cmd" aria-labelledby="h-cmd">
@@ -107,34 +97,6 @@ export function Hero({ today, vehicles, stations, pendingLetters, lateOrders, cr
             ))}
           </div>
 
-          <div className="cmd-board">
-            <div className="board-h">
-              <h2>لوحة الوحدات</h2>
-              <div className="board-lg" aria-hidden="true">
-                <span><i className="k-ready" />جاهزة</span><span><i className="k-run" />صيانة وعاملة</span>
-                <span><i className="k-maint" />صيانة ومتوقفة</span><span><i className="k-out" />خارج الخدمة</span>
-              </div>
-            </div>
-            {rows.length === 0 ? <p className="cstat-s">لا مركبات مسجّلة بعد.</p> : (
-              <ul className="board">
-                {rows.map(st => {
-                  const r = st.vs.filter(x => x.status === 'ready').length;
-                  return (
-                    <li key={st.id} className="brow">
-                      <span className="brow-n" title={st.name}>{label.get(st.name)}</span>
-                      <span className="cells">
-                        {st.vs.map(x => (
-                          <Link key={x.id} href={`/vehicles/${x.id}`} className={`cell ${cellKind(x)}`}
-                            title={`${x.code} · ${cellLabel(x)}`} aria-label={`${x.code}: ${cellLabel(x)}`} />
-                        ))}
-                      </span>
-                      <span className="brow-v"><b>{r}</b>/{st.vs.length}</span>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </div>
         </div>
       </div>
     </section>
