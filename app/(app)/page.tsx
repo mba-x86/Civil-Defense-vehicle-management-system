@@ -8,22 +8,6 @@ export const metadata = { title: 'لوحة التحكم' };
 
 const ST = { ready: 'var(--st-ready)', maintenance: 'var(--st-maint)', out_of_service: 'var(--st-out)' } as const;
 
-/** Readiness ring: one circle per status, offset along the circumference. */
-function Ring({ parts, total, label }: { parts: { v: number; c: string }[]; total: number; label: string }) {
-  const r = 52, C = 2 * Math.PI * r;
-  let acc = 0;
-  return (
-    <svg className="ring" viewBox="0 0 128 128" role="img" aria-label={label}>
-      <circle cx="64" cy="64" r={r} fill="none" stroke="var(--bd)" strokeWidth="14" />
-      {total > 0 && parts.filter(p => p.v > 0).map((p, i) => {
-        const len = (p.v / total) * C, off = acc; acc += len;
-        return <circle key={i} cx="64" cy="64" r={r} fill="none" stroke={p.c} strokeWidth="14"
-          strokeDasharray={`${Math.max(len - 2, 0)} ${C}`} strokeDashoffset={-off} transform="rotate(-90 64 64)" />;
-      })}
-    </svg>
-  );
-}
-
 export default async function Dashboard() {
   const [fleet, orders, stations, letters] = await Promise.all([getFleet(), getOpenOrders(), getStations(), getLetters()]);
   const pending = letters.filter(l => l.status === 'pending').sort((a, b) => a.letter_date.localeCompare(b.letter_date));
@@ -59,7 +43,6 @@ export default async function Dashboard() {
           <p className="sub"><bdi>{formatDate(today)}</bdi></p>
         </div>
         <div className="acts">
-          <Link className="btn btn-s" href="/vehicles/new"><Icon name="plus" />إضافة مركبة</Link>
           <Link className="btn btn-p" href="/maintenance/new"><Icon name="wrench" />إرسال للصيانة</Link>
         </div>
       </div>
@@ -67,7 +50,6 @@ export default async function Dashboard() {
       <section className="kpis" aria-label="مؤشرات الأسطول">
         {kpis.map(k => (
           <Link key={k.label} href={k.href} className={`card kpi t-${k.tone}`}>
-            <span className="kpi-ic"><Icon name={k.icon} size={18} /></span>
             <span className="kpi-b">
               <span className="kpi-l">{k.label}</span>
               <span className="kpi-v">{k.v}</span>
@@ -79,24 +61,19 @@ export default async function Dashboard() {
 
       <div className="dash">
         <section className="card panel d-ready" aria-labelledby="h-ready">
-          <div className="card-h"><h2 id="h-ready">الجاهزية</h2><Link href="/stations" className="xs">المراكز</Link></div>
+          <div className="card-h"><h2 id="h-ready">الجاهزية حسب المركز</h2><Link href="/stations" className="xs">المراكز</Link></div>
           {total === 0 ? (
             <p className="empty-s"><Icon name="truck" size={18} />لا مركبات بعد. <Link href="/vehicles/new">أضف مركبة</Link></p>
           ) : (
             <>
-              <div className="ready-top">
-                <div className="ring-w">
-                  <Ring total={total} label={`${ready} جاهزة، ${maint} في الصيانة، ${out} خارج الخدمة`}
-                    parts={[{ v: ready, c: ST.ready }, { v: maint, c: ST.maintenance }, { v: out, c: ST.out_of_service }]} />
-                  <span className="ring-v"><strong>{pct(ready)}%</strong><span className="xs">جاهزية</span></span>
-                </div>
-                <ul className="legend-v">
-                  <li><span className="dot" style={{ background: ST.ready }} />جاهزة<strong>{ready}</strong></li>
-                  <li><span className="dot" style={{ background: ST.maintenance }} />في الصيانة<strong>{maint}</strong></li>
-                  <li><span className="dot" style={{ background: ST.out_of_service }} />خارج الخدمة<strong>{out}</strong></li>
-                </ul>
-              </div>
               <ul className="stn" aria-label="الجاهزية حسب المركز">
+                <li className="stn-all">
+                  <span className="stn-n">كل الأسطول</span>
+                  <span className="sbar" role="img" aria-label={`${ready} جاهزة، ${maint} في الصيانة، ${out} خارج الخدمة من ${total}`}>
+                    <span style={{ flex: ready, background: ST.ready }} /><span style={{ flex: maint, background: ST.maintenance }} /><span style={{ flex: out, background: ST.out_of_service }} />
+                  </span>
+                  <span className="stn-v"><strong>{pct(ready)}%</strong></span>
+                </li>
                 {byStation.map(s => (
                   <li key={s.id}>
                     <span className="stn-n" title={s.name}>{s.name.replace(/^مركز\s+/, '')}</span>
@@ -117,7 +94,7 @@ export default async function Dashboard() {
 
         <section id="alerts" className="card panel d-alerts" aria-labelledby="h-alerts">
           <div className="card-h">
-            <h2 id="h-alerts">التنبيهات</h2>
+            <h2 id="h-alerts">تحتاج انتباه</h2>
             <span className="acts">{critical > 0 && <Badge cls="b-bad">{critical} حرجة</Badge>}<Badge cls="b-neu">{groups.length} {groups.length === 1 ? 'مركبة' : 'مركبات'}</Badge></span>
           </div>
           {groups.length === 0 ? (
@@ -130,7 +107,8 @@ export default async function Dashboard() {
                     <span className={`sdot ${g.level === 'expired' ? 's-bad' : 's-warn'}`} aria-label={g.level === 'expired' ? 'حرج' : 'قريباً'} />
                     <bdi className="code">{g.code}</bdi>
                     <span className="al-chips">
-                      {g.items.map(i => <span key={i.kind} className={`al-chip ${i.level === 'expired' ? 'b-bad' : 'b-warn'}`} title={i.text}>{i.short}</span>)}
+                      {g.items.slice(0, 2).map(i => <span key={i.kind} className={`al-chip ${i.level === 'expired' ? 'b-bad' : 'b-warn'}`} title={i.text}>{i.short}</span>)}
+                      {g.items.length > 2 && <span className="al-chip b-neu" title={g.items.slice(2).map(i => i.text).join('، ')}>+{g.items.length - 2}</span>}
                     </span>
                   </Link>
                 </li>

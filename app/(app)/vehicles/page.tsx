@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { Badge } from '@/components/Badge';
 import { Icon } from '@/components/Icon';
-import { LEVEL_BADGE, STATUS_META, statusMeta, docLevel, docNote, todayISO, type VehicleStatus } from '@/lib/domain';
+import { LEVEL_BADGE, STATUS_META, statusMeta, docLevel, docNote, todayISO, type DocLevel, type VehicleStatus } from '@/lib/domain';
 import { getStations, getTypes } from '@/lib/queries';
 import { createClient } from '@/lib/supabase/server';
 import type { VehicleRow } from '@/lib/types';
@@ -55,20 +55,20 @@ export default async function VehiclesPage({ searchParams }: { searchParams: SP 
       <section className="card">
         <form className="fbar" method="get" role="search" aria-label="بحث وتصفية المركبات">
           <div className="fld" style={{ flex: '2 1 220px' }}>
-            <label className="lbl" htmlFor="q">بحث</label>
+            <label className="sr-only" htmlFor="q">بحث</label>
             <input id="q" name="q" className="in" defaultValue={q} placeholder="رقم المركبة، اللوحة، الماركة…" />
           </div>
           <div className="fld" style={{ flex: '1 1 160px' }}>
-            <label className="lbl" htmlFor="type">النوع</label>
-            <select id="type" name="type" className="in" defaultValue={type}><option value="">الكل</option>{types.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
+            <label className="sr-only" htmlFor="type">النوع</label>
+            <select id="type" name="type" className="in" defaultValue={type}><option value="">كل الأنواع</option>{types.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
           </div>
           <div className="fld" style={{ flex: '1 1 160px' }}>
-            <label className="lbl" htmlFor="station">المركز</label>
-            <select id="station" name="station" className="in" defaultValue={station}><option value="">الكل</option>{stations.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
+            <label className="sr-only" htmlFor="station">المركز</label>
+            <select id="station" name="station" className="in" defaultValue={station}><option value="">كل المراكز</option>{stations.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
           </div>
           <div className="fld" style={{ flex: '1 1 140px' }}>
-            <label className="lbl" htmlFor="status">الحالة</label>
-            <select id="status" name="status" className="in" defaultValue={status}><option value="">الكل</option>{STATUSES.map(s => <option key={s} value={s}>{STATUS_META[s].label}</option>)}</select>
+            <label className="sr-only" htmlFor="status">الحالة</label>
+            <select id="status" name="status" className="in" defaultValue={status}><option value="">كل الحالات</option>{STATUSES.map(s => <option key={s} value={s}>{STATUS_META[s].label}</option>)}</select>
           </div>
           <div className="acts"><button className="btn btn-p" type="submit"><Icon name="search" />تطبيق</button>{filtered && <Link className="btn btn-s" href="/vehicles">مسح</Link>}</div>
         </form>
@@ -81,9 +81,12 @@ export default async function VehiclesPage({ searchParams }: { searchParams: SP 
           </div>
         ) : (
           <div className="vlist" role="list" aria-label="قائمة المركبات">
-            <div className="vrow vhead" aria-hidden="true">{['المركبة', 'النوع / المركز', 'الحالة', 'التأمين', 'الترخيص', 'الصيانة القادمة', ''].map((h, i) => <span key={i}>{h}</span>)}</div>
+            <div className="vrow vhead" aria-hidden="true">{['المركبة', 'النوع / المركز', 'الحالة', 'التأمين', 'الترخيص', 'الصيانة القادمة'].map((h, i) => <span key={i}>{h}</span>)}</div>
             {rows.map(v => {
               const ins = docLevel(v.insurance_expiry, today), lic = docLevel(v.license_expiry, today), svc = docLevel(v.next_service_date, today);
+              const doc = (label: string, d: { level: DocLevel }, note: string) => d.level === 'ok'
+                ? <span className="dchip-ok" title={`${label}: ساري`}><span className="dl">{label}: </span>✓</span>
+                : <Badge cls={`${LEVEL_BADGE[d.level]} dchip`}><span className="dl">{label}: </span>{note}</Badge>;
               const svcNote = svc.level === 'expired' ? 'متأخرة' : docNote(svc.level, svc.days).replace('ينتهي', 'بعد').replace('ساري', 'غير قريبة');
               return (
                 <div key={v.id} className="vrow" role="listitem">
@@ -91,11 +94,10 @@ export default async function VehiclesPage({ searchParams }: { searchParams: SP 
                   <span className="v-meta"><span>{v.vehicle_types?.name}</span><span className="xs">{v.stations?.name}</span></span>
                   <span className="v-status"><Badge cls={statusMeta(v.status, v.maint_running).badge}>{statusMeta(v.status, v.maint_running).label}</Badge></span>
                   <span className="v-docs">
-                    <Badge cls={`${LEVEL_BADGE[ins.level]} dchip${ins.level === 'ok' ? ' ok' : ''}`}><span className="dl">التأمين: </span>{docNote(ins.level, ins.days)}</Badge>
-                    <Badge cls={`${LEVEL_BADGE[lic.level]} dchip${lic.level === 'ok' ? ' ok' : ''}`}><span className="dl">الترخيص: </span>{docNote(lic.level, lic.days)}</Badge>
-                    <Badge cls={`${LEVEL_BADGE[svc.level]} dchip${svc.level === 'ok' ? ' ok' : ''}`}><span className="dl">الصيانة: </span>{svcNote}</Badge>
+                    {doc('التأمين', ins, docNote(ins.level, ins.days))}
+                    {doc('الترخيص', lic, docNote(lic.level, lic.days))}
+                    {doc('الصيانة', svc, svcNote)}
                   </span>
-                  <span className="v-act"><Link className="btn btn-t" href={`/vehicles/${v.id}`}>عرض</Link></span>
                 </div>
               );
             })}
