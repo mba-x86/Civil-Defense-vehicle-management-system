@@ -3,12 +3,14 @@ import { Hero } from '@/components/dashboard/Hero';
 import { Badge } from '@/components/Badge';
 import { Icon } from '@/components/Icon';
 import { KIND_LABEL, PRIORITY_LABEL, STAGES, WARN_DAYS, buildAlerts, daysSince, docLevel, groupAlerts, daysInWorkshop, formatDate, plural, todayISO } from '@/lib/domain';
-import { getFleet, getLetters, getOpenOrders } from '@/lib/queries';
+import { getFleet, getLetters, getOpenOrders, getStations } from '@/lib/queries';
+import { getMe } from '@/lib/auth';
 
 export const metadata = { title: 'لوحة التحكم' };
 
 export default async function Dashboard() {
-  const [fleet, orders, letters] = await Promise.all([getFleet(), getOpenOrders(), getLetters()]);
+  const [fleet, orders, letters, me, stations] = await Promise.all([getFleet(), getOpenOrders(), getLetters(), getMe(), getStations()]);
+  const unit = me?.role === 'unit_manager' ? stations.find(s => s.id === me.stationId)?.name : null;
   const pending = letters.filter(l => l.status === 'pending').sort((a, b) => a.letter_date.localeCompare(b.letter_date));
   const today = todayISO();
   const alerts = buildAlerts(fleet, today);
@@ -34,7 +36,7 @@ export default async function Dashboard() {
 
   return (
     <>
-      <Hero today={formatDate(today)}
+      <Hero today={formatDate(today)} unit={unit}
         vehicles={fleet.map(v => ({ status: v.status, running: v.is_running }))}
         pendingLetters={pending.length} outgoingLetters={letters.filter(l => l.direction === 'out').length}
         oldestWait={pending.length ? daysSince(pending[0].letter_date, today) : null} lateOrders={late} />

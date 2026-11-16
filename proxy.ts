@@ -17,6 +17,17 @@ export async function proxy(request: NextRequest) {
 
   // Verifies the JWT signature; refreshes the session cookie when needed.
   const { data } = await supabase.auth.getClaims();
+  const meta = (data?.claims?.app_metadata ?? {}) as { role?: string; station_id?: string };
+  const hasRole = meta.role === 'admin' || (meta.role === 'unit_manager' && !!meta.station_id);
+  if (data?.claims && !hasRole) {
+    await supabase.auth.signOut();
+    const url = request.nextUrl.clone();
+    url.pathname = '/login';
+    url.search = '?e=noaccess';
+    const r = NextResponse.redirect(url);
+    response.cookies.getAll().forEach(c => r.cookies.set(c));
+    return r;
+  }
   const authed = !!data?.claims;
   const isLogin = request.nextUrl.pathname === '/login';
 

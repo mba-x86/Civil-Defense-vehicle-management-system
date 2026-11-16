@@ -25,10 +25,10 @@ export default async function ReportView({ params, searchParams }: { params: Pro
       <div className="ph no-print">
         <div><nav className="crumbs" aria-label="مسار التنقل"><Link href={`/reports${qs}`}>التقارير</Link><span>/</span><span aria-current="page">{r.title}</span></nav></div>
         <div className="acts">
-          <AutoSubmit className="vtools rp-scope" label="نطاق التقرير">
+          {stations.length > 1 && <AutoSubmit className="vtools rp-scope" label="نطاق التقرير">
             <label className="vsel"><span className="sr-only">النطاق</span>
               <select name="station" defaultValue={station}><option value="">كل الوحدات</option>{stations.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
-          </AutoSubmit>
+          </AutoSubmit>}
           <a className="btn btn-s" href={`/reports/${key}/csv${qs}`} download={`${r.title} ${r.generatedAt.slice(0, 10).replace(/\//g, '-')}.csv`}><Icon name="download" />تحميل Excel</a>
           <PrintButton />
         </div>

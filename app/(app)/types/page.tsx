@@ -1,10 +1,12 @@
 import { deleteRef, saveRef } from '@/lib/actions';
+import { requireAdmin } from '@/lib/auth';
 import { RefManager } from '@/components/RefManager';
 import { getFleet, getTypes } from '@/lib/queries';
 
 export const metadata = { title: 'أنواع المركبات' };
 
 export default async function TypesPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+  await requireAdmin();
   const { error } = await searchParams;
   const [types, fleet] = await Promise.all([getTypes(), getFleet()]);
   const counts: Record<string, number> = {};

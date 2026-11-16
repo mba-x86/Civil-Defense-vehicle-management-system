@@ -17,10 +17,10 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     <>
       <div className="ph">
         <div><h1>التقارير</h1><p className="sub">تقارير جاهزة للطباعة أو الحفظ PDF، أو التحميل كملف Excel (CSV).</p></div>
-        <AutoSubmit className="vtools rp-scope" label="نطاق التقارير">
+        {stations.length > 1 && <AutoSubmit className="vtools rp-scope" label="نطاق التقارير">
           <label className="vsel"><span className="lbl-i">النطاق</span>
             <select name="station" defaultValue={station}><option value="">كل الوحدات</option>{stations.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
-        </AutoSubmit>
+        </AutoSubmit>}
       </div>
       {groups.map(g => (
         <section key={g} className="card" aria-labelledby={`g-${g}`}>

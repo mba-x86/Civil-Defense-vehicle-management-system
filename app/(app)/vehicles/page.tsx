@@ -86,8 +86,8 @@ export default async function VehiclesPage({ searchParams }: { searchParams: SP 
             <input name="q" defaultValue={q} placeholder="ابحث برقم المركبة أو اللوحة أو الشاصي أو الماركة" enterKeyHint="search" /></label>
           <label className="vsel"><span className="sr-only">النوع</span>
             <select name="type" defaultValue={type}><option value="">كل الأنواع</option>{types.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
-          <label className="vsel"><span className="sr-only">الوحدة</span>
-            <select name="station" defaultValue={station}><option value="">كل الوحدات</option>{stations.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+          {stations.length > 1 && <label className="vsel"><span className="sr-only">الوحدة</span>
+            <select name="station" defaultValue={station}><option value="">كل الوحدات</option>{stations.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>}
           <label className="vsel"><span className="sr-only">التشغيل</span>
             <select name="run" defaultValue={run}><option value="">عاملة ومتوقفة</option><option value="1">العاملة فقط</option><option value="0">المتوقفة فقط</option></select></label>
           <noscript><button className="btn btn-s btn-sm" type="submit">تطبيق</button></noscript>

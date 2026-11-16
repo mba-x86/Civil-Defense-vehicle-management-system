@@ -7,7 +7,7 @@ type Status = 'ready' | 'maintenance' | 'out_of_service';
 export type BoardVehicle = { status: Status; running: boolean };
 
 type Props = {
-  today: string; vehicles: BoardVehicle[];
+  today: string; unit?: string | null; vehicles: BoardVehicle[];
   pendingLetters: number; outgoingLetters: number; oldestWait: number | null; lateOrders: number;
 };
 
@@ -40,7 +40,7 @@ function Gauge({ pct }: { pct: number }) {
   );
 }
 
-export function Hero({ today, vehicles, pendingLetters, outgoingLetters, oldestWait, lateOrders }: Props) {
+export function Hero({ today, unit, vehicles, pendingLetters, outgoingLetters, oldestWait, lateOrders }: Props) {
   const total = vehicles.length;
   const ready = vehicles.filter(v => v.status === 'ready').length;
   const maint = vehicles.filter(v => v.status === 'maintenance').length;
@@ -69,7 +69,7 @@ export function Hero({ today, vehicles, pendingLetters, outgoingLetters, oldestW
           <img className="cmd-logo" src="/logo.png" alt="شعار الدفاع المدني الفلسطيني" width={44} height={48} />
           <div>
             <p className="cmd-org">دولة فلسطين · المديرية العامة للدفاع المدني · <bdi>{today}</bdi></p>
-            <h1 id="h-cmd" className="cmd-title">{BRAND.title} <span>· {BRAND.subtitle}</span></h1>
+            <h1 id="h-cmd" className="cmd-title">{unit ?? BRAND.title} <span>· {BRAND.subtitle}</span></h1>
           </div>
         </div>
         <div className="cmd-acts">

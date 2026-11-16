@@ -710,3 +710,9 @@ a.thr-b:hover { border-color: var(--bd-strong); background: var(--muted); color:
   .rpt-s h2 { break-after: avoid; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+.u-acts { display: flex; gap: 6px; justify-content: flex-end; white-space: nowrap; }
+.c-info { border-color: var(--info-bd); background: var(--info-bg); } .c-info h3 { color: var(--info); }
+.sb-me { display: flex; flex-direction: column; gap: 1px; padding: 0 4px 10px; font-size: 12.5px; color: var(--nav-tx); }
+.sb-me span { font-size: 11.5px; color: var(--nav-tx2); }
+html[data-nav=collapsed] .sb-me { display: none; }
+.in-ro { display: flex; align-items: center; background: var(--muted); color: var(--tx2); border-color: var(--bd); }

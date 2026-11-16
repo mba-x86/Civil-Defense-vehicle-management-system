@@ -1,10 +1,12 @@
 import { deleteRef, saveRef } from '@/lib/actions';
+import { requireAdmin } from '@/lib/auth';
 import { RefManager } from '@/components/RefManager';
 import { getFleet, getStations } from '@/lib/queries';
 
 export const metadata = { title: 'المراكز' };
 
 export default async function StationsPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+  await requireAdmin();
   const { error } = await searchParams;
   const [stations, fleet] = await Promise.all([getStations(), getFleet()]);
   const counts: Record<string, number> = {};

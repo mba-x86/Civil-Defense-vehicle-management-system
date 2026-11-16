@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
+import { getMe, roleOf } from '@/lib/auth';
 import { ALLOWED_MIME, MAX_FILE, MAX_FILES, fieldErrors, finishSchema, letterSchema, parseFiles, refSchemas, sendSchema, vehicleSchema } from '@/lib/schemas';
 import type { FormState } from '@/lib/types';
 
@@ -24,6 +25,7 @@ function dbMessage(error: { code?: string; message: string }): string {
         : 'الاسم أو الرقم مستخدم من قبل';
     case '23503': return 'لا يمكن الحذف: السجل مرتبط بمركبات';
     case 'P0002': return 'السجل غير موجود أو تغيّرت حالته، حدّث الصفحة وأعد المحاولة';
+    case '42501': return 'لا تملك صلاحية على هذا السجل';
     default: return 'تعذّر حفظ التغييرات، أعد المحاولة';
   }
 }
@@ -33,8 +35,12 @@ export async function signIn(_: FormState, fd: FormData): Promise<FormState> {
   const password = String(fd.get('password') ?? '');
   if (!email || !password) return { error: 'أدخل البريد وكلمة المرور', values: { email } };
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) return { error: 'بيانات الدخول غير صحيحة', values: { email } };
+  if (!roleOf(data.user?.app_metadata)) {
+    await supabase.auth.signOut();
+    return { error: 'هذا الحساب غير مفعّل. تواصل مع مدير النظام.', values: { email } };
+  }
   redirect('/');
 }
 
@@ -46,6 +52,7 @@ export async function signOut() {
 
 export async function saveRef(table: string, _: FormState, fd: FormData): Promise<FormState> {
   if (!(table in REF_PATH)) return { error: 'طلب غير صالح' };
+  if ((await getMe())?.role !== 'admin') return { error: 'هذا الإجراء لمدير النظام فقط' };
   const t = table as RefTable;
   const values = raw(fd);
   const parsed = refSchemas[t].safeParse(values);
@@ -63,6 +70,7 @@ export async function saveRef(table: string, _: FormState, fd: FormData): Promis
 
 export async function deleteRef(table: string, fd: FormData): Promise<void> {
   if (!(table in REF_PATH)) return;
+  if ((await getMe())?.role !== 'admin') return;
   const t = table as RefTable;
   const id = String(fd.get('id') ?? '');
   const supabase = await createClient();
@@ -74,6 +82,10 @@ export async function deleteRef(table: string, fd: FormData): Promise<void> {
 
 export async function saveVehicle(_: FormState, fd: FormData): Promise<FormState> {
   const values = raw(fd);
+  const me = await getMe();
+  if (!me) return { error: 'انتهت الجلسة، سجّل الدخول من جديد', values };
+  // A unit manager can only register vehicles in their own unit (RLS enforces the same).
+  if (me.role === 'unit_manager') values.station_id = me.stationId!;
   const parsed = vehicleSchema.safeParse(values);
   if (!parsed.success) return { fieldErrors: fieldErrors(parsed.error), values };
   const supabase = await createClient();
