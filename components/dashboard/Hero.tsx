@@ -1,13 +1,14 @@
 import Link from 'next/link';
 import { Icon } from '@/components/Icon';
 import { BRAND } from '@/lib/brand';
+import { plural } from '@/lib/domain';
 
 type Status = 'ready' | 'maintenance' | 'out_of_service';
 export type BoardVehicle = { status: Status; running: boolean };
 
 type Props = {
   today: string; vehicles: BoardVehicle[];
-  pendingLetters: number; lateOrders: number; critical: number;
+  pendingLetters: number; outgoingLetters: number; oldestWait: number | null; lateOrders: number;
 };
 
 const verdict = (p: number, total: number) =>
@@ -39,7 +40,7 @@ function Gauge({ pct }: { pct: number }) {
   );
 }
 
-export function Hero({ today, vehicles, pendingLetters, lateOrders, critical }: Props) {
+export function Hero({ today, vehicles, pendingLetters, outgoingLetters, oldestWait, lateOrders }: Props) {
   const total = vehicles.length;
   const ready = vehicles.filter(v => v.status === 'ready').length;
   const maint = vehicles.filter(v => v.status === 'maintenance').length;
@@ -48,13 +49,16 @@ export function Hero({ today, vehicles, pendingLetters, lateOrders, critical }: 
   const maintRunning = vehicles.filter(v => v.status === 'maintenance' && v.running).length;
   const pct = total ? Math.round((ready / total) * 100) : 0;
   const v = verdict(pct, total);
-  const share = (n: number) => (total ? Math.round((n / total) * 100) : 0);
 
   const stats = [
-    { l: 'جاهزة للخدمة', n: ready, s: <><em>{share(ready)}%</em> من الأسطول</>, href: '/vehicles?status=ready', acc: 'var(--st-ready)' },
-    { l: 'في الصيانة', n: maint, s: <><em>{maintRunning}</em> عاملة · <em>{lateOrders}</em> متأخرة</>, href: '/maintenance', acc: 'var(--st-maint)' },
-    { l: 'خارج الخدمة', n: out, s: <><em>{share(out)}%</em> من الأسطول</>, href: '/vehicles?status=out_of_service', acc: 'var(--st-out)' },
-    { l: 'كتب بانتظار الرد', n: pendingLetters, s: <><em>{critical}</em> تنبيه حرج</>, href: '/letters?f=pending', acc: 'var(--info-bd)' },
+    { l: 'جاهزة للخدمة', n: ready, of: total, href: '/vehicles?status=ready', acc: 'var(--st-ready)',
+      s: <>متاحة للمهام الآن</> },
+    { l: 'في الصيانة', n: maint, of: total, href: '/maintenance', acc: 'var(--st-maint)',
+      s: <><em>{maintRunning}</em> عاملة · {lateOrders ? <em className="c-late">{lateOrders} متأخرة</em> : 'لا تأخير'}</> },
+    { l: 'خارج الخدمة', n: out, of: total, href: '/vehicles?status=out_of_service', acc: 'var(--st-out)',
+      s: <>{out ? 'متوقفة عن العمل' : 'لا مركبات متوقفة'}</> },
+    { l: 'كتب بانتظار الرد', n: pendingLetters, of: outgoingLetters, href: '/letters?f=pending', acc: 'var(--info-bd)',
+      s: <>{oldestWait !== null ? <>أقدمها منذ <em>{oldestWait === 0 ? 'اليوم' : plural(oldestWait)}</em></> : 'كل الصادر تم الرد عليه'}</> },
   ];
 
 
@@ -90,8 +94,9 @@ export function Hero({ today, vehicles, pendingLetters, lateOrders, critical }: 
           <div className="cmd-stats">
             {stats.map(s => (
               <Link key={s.l} href={s.href} className="cstat" style={{ ['--acc' as string]: s.acc }}>
-                <span className="cstat-l"><i />{s.l}</span>
-                <span className="cstat-v">{s.n}</span>
+                <span className="cstat-l"><i />{s.l}<b className="cstat-p">{s.of ? `${Math.round((s.n / s.of) * 100)}%` : '—'}</b></span>
+                <span className="cstat-v">{s.n}<small>من {s.of}</small></span>
+                <span className="cstat-bar" aria-hidden="true"><span style={{ width: `${s.of ? (s.n / s.of) * 100 : 0}%` }} /></span>
                 <span className="cstat-s">{s.s}</span>
               </Link>
             ))}

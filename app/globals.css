@@ -518,12 +518,17 @@ h1.mc-code { font-size: 22px; }
 
 .cmd-main { display: flex; flex-direction: column; min-width: 0; }
 .cmd-stats { flex: 1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.cstat { display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 18px 20px; color: var(--c-tx); border-inline-end: 1px solid var(--c-bd); transition: background-color var(--t-fast) var(--ease); }
+.cstat { display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 18px 20px; color: var(--c-tx); border-inline-end: 1px solid var(--c-bd); transition: background-color var(--t-fast) var(--ease); }
 .cstat:last-child { border-inline-end: 0; }
 .cstat:hover { background: var(--nav-on); color: var(--c-tx); }
 .cstat-l { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--c-tx2); }
 .cstat-l i { width: 8px; height: 8px; border-radius: 2px; background: var(--acc); }
-.cstat-v { font-size: 32px; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.cstat-v { display: flex; align-items: baseline; gap: 6px; font-size: 30px; font-weight: 600; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.cstat-v small { font-size: 13px; font-weight: 400; color: var(--c-tx3); }
+.cstat-p { margin-inline-start: auto; font-size: 12px; font-weight: 500; color: var(--c-tx2); font-variant-numeric: tabular-nums; }
+.cstat-bar { display: block; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .08); overflow: hidden; margin: 2px 0 2px; }
+.cstat-bar > span { display: block; height: 100%; background: var(--acc); }
+.cstat-s .c-late { color: #f2a99f; }
 .cstat-s { font-size: 12px; color: var(--c-tx3); }
 .cstat-s em { font-style: normal; color: var(--c-tx2); font-weight: 500; }
 
@@ -611,4 +616,44 @@ a.thr-b:hover { border-color: var(--bd-strong); background: var(--muted); color:
   .dt td:first-child { grid-column: 1 / -1; } .dt td:first-child::before { display: none; }
   .dt tbody tr:hover td { background: none; }
   .dsum li { padding: 8px 12px; }
+}
+
+/* ───────── Vehicles page ───────── */
+.vpage { overflow: hidden; }
+.vtabs { display: flex; gap: 2px; padding: 0 12px; border-bottom: 1px solid var(--bd); overflow-x: auto; scrollbar-width: none; }
+.vtab { display: inline-flex; align-items: center; gap: 8px; height: 46px; padding: 0 12px; font-size: 13.5px; font-weight: 500; color: var(--tx2); white-space: nowrap; box-shadow: inset 0 -2px 0 transparent; transition: color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease); }
+.vtab:hover { color: var(--tx); }
+.vtab.on { color: var(--tx); font-weight: 600; box-shadow: inset 0 -2px 0 var(--primary); }
+.vtab span { min-width: 22px; padding: 0 6px; border-radius: var(--r-sm); background: var(--neu-bg); font-size: 12px; text-align: center; font-variant-numeric: tabular-nums; color: var(--tx2); }
+.vtab.on span { background: var(--info-bg); color: var(--primary); }
+.vtab i { width: 8px; height: 8px; border-radius: 2px; }
+.st-ready i { background: var(--st-ready); } .st-maintenance i { background: var(--st-maint); } .st-out_of_service i { background: var(--st-out); }
+.vtools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--bd); background: var(--muted); }
+.vsearch { flex: 1 1 280px; display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px; border: 1px solid var(--bd-strong); border-radius: var(--r-md); background: #fff; color: var(--tx3); }
+.vsearch:focus-within { border-color: var(--primary); box-shadow: var(--focus); }
+.vsearch input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; font-size: 13.5px; color: var(--tx); }
+.vsel select { height: 36px; padding: 0 10px; padding-inline-end: 28px; border: 1px solid var(--bd-strong); border-radius: var(--r-md); background-color: #fff; font: inherit; font-size: 13px; color: var(--tx); max-width: 200px; }
+.vsel select:focus-visible { outline: 0; border-color: var(--primary); box-shadow: var(--focus); }
+.vclear { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; padding: 0 6px; }
+.vt td { padding-top: 10px; padding-bottom: 10px; }
+.vt-code { font-size: 14px; }
+.vst { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+.vrun { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--tx2); }
+.vrun::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--tx3); }
+.vrun.on::before { background: var(--st-ready); } .vrun.off::before { background: var(--st-out); }
+.doc { display: inline-flex; flex-direction: column; gap: 1px; }
+.doc-d { font-size: 13px; font-variant-numeric: tabular-nums; color: var(--tx); }
+.doc-ok .doc-d { color: var(--tx2); }
+.doc-n { font-size: 12px; font-weight: 600; }
+.doc-soon .doc-n { color: var(--warn); } .doc-expired .doc-n, .doc-expired .doc-d { color: var(--bad); }
+.vt-go { width: 40px; text-align: center; }
+.vt-go a { display: inline-flex; padding: 6px; border-radius: var(--r-sm); color: var(--tx3); }
+.vt-go a:hover { background: var(--neu-bg); color: var(--tx); }
+.vt tbody tr { cursor: default; }
+@media (max-width: 900px) {
+  .vtools { padding: 10px 12px; } .vsearch { flex-basis: 100%; } .vsel { flex: 1 1 calc(50% - 4px); } .vsel select { width: 100%; max-width: none; }
+  .vt tr { grid-template-columns: 1fr 1fr 1fr; }
+  .vt td:first-child { grid-column: 1 / -2; } .vt td[data-l="الحالة"] { grid-column: -2 / -1; grid-row: 1; justify-self: end; } .vt td[data-l="الحالة"]::before { display: none; }
+  .vt .vst { align-items: flex-end; }
+  .vt-go { display: none !important; }
 }

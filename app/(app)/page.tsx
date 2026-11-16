@@ -36,7 +36,8 @@ export default async function Dashboard() {
     <>
       <Hero today={formatDate(today)}
         vehicles={fleet.map(v => ({ status: v.status, running: v.is_running }))}
-        pendingLetters={pending.length} lateOrders={late} critical={critical} />
+        pendingLetters={pending.length} outgoingLetters={letters.filter(l => l.direction === 'out').length}
+        oldestWait={pending.length ? daysSince(pending[0].letter_date, today) : null} lateOrders={late} />
 
       <div className="dash">
         <section className="card panel d-maint" aria-labelledby="h-maint">
