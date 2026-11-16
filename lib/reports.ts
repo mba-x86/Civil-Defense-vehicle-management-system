@@ -18,13 +18,15 @@ export const REPORTS = [
   { key: 'insurance-expired', group: 'الوثائق', title: 'مركبات منتهية التأمين', desc: 'التأمين منتهٍ حتى تاريخ اليوم.' },
   { key: 'insurance-soon', group: 'الوثائق', title: `تأمين ينتهي خلال ${WARN_DAYS} يوماً`, desc: 'للتجديد قبل الانتهاء.' },
   { key: 'service-due', group: 'الصيانة', title: 'الصيانة الدورية المستحقة', desc: `المتأخرة والمستحقة خلال ${WARN_DAYS} يوماً (عدا الموجودة في الصيانة).` },
-  { key: 'maintenance-open', group: 'الصيانة', title: 'المركبات في الصيانة', desc: 'أوامر الصيانة المفتوحة: المرحلة والورشة والمدة والموعد.' },
+  { key: 'maintenance-open', adminOnly: true, group: 'الصيانة', title: 'المركبات في الصيانة', desc: 'أوامر الصيانة المفتوحة: المرحلة والورشة والمدة والموعد.' },
   { key: 'out-of-service', group: 'الأسطول', title: 'المركبات خارج الخدمة', desc: 'المركبات المسجلة خارج الخدمة.' },
   { key: 'stopped', group: 'الأسطول', title: 'المركبات المتوقفة عن العمل', desc: 'خارج الخدمة أو في الصيانة ومتوقفة.' },
-  { key: 'letters-pending', group: 'المراسلات', title: 'كتب صادرة بانتظار الرد', desc: 'مع مدة الانتظار منذ تاريخ الكتاب.' },
+  { key: 'letters-pending', adminOnly: true, group: 'المراسلات', title: 'كتب صادرة بانتظار الرد', desc: 'مع مدة الانتظار منذ تاريخ الكتاب.' },
 ] as const;
 export type ReportKey = (typeof REPORTS)[number]['key'];
 export const isReportKey = (k: string): k is ReportKey => REPORTS.some(r => r.key === k);
+/** Reports a role may open: unit managers only get vehicle-based statistics. */
+export const reportsFor = (admin: boolean) => REPORTS.filter(r => admin || !('adminOnly' in r));
 
 const VCOLS: Col[] = [
   { key: 'code', label: 'رقم المركبة' }, { key: 'plate', label: 'اللوحة' }, { key: 'type', label: 'النوع' },
@@ -44,8 +46,8 @@ const docState = (iso: string | null, today: string, service = false) => {
 const pct = (n: number, of: number) => (of ? `${Math.round((n / of) * 100)}%` : '—');
 
 /** Builds one report from live data. `station` limits it to one unit. */
-export async function buildReport(key: ReportKey, station?: string): Promise<Report> {
-  const [allFleet, allOrders, allLetters, stations] = await Promise.all([getFleet(), getOpenOrders(), getLetters(), getStations()]);
+export async function buildReport(key: ReportKey, station?: string, admin = true): Promise<Report> {
+  const [allFleet, allOrders, allLetters, stations] = await Promise.all([getFleet(), admin ? getOpenOrders() : [], admin ? getLetters() : [], getStations()]);
   const st = stations.find(s => s.id === station);
   const inScope = (vehicleId: string) => !st || allFleet.find(v => v.id === vehicleId)?.station_id === st.id;
   const fleet = st ? allFleet.filter(v => v.station_id === st.id) : allFleet;
@@ -179,14 +181,14 @@ export async function buildReport(key: ReportKey, station?: string): Promise<Rep
           { title: 'حالة الوثائق والمواعيد',
             columns: [{ key: 'doc', label: 'البند' }, { key: 'expired', label: 'منتهٍ / متأخر', num: true }, { key: 'soon', label: `خلال ${WARN_DAYS} يوماً`, num: true }, { key: 'ok', label: 'ساري', num: true }, { key: 'none', label: 'غير مسجّل', num: true }],
             rows: [doc('التأمين', 'insurance_expiry'), doc('الترخيص', 'license_expiry'), doc('الصيانة الدورية', 'next_service_date')], empty: '' },
-          { title: 'الصيانة والمراسلات',
+          ...(!admin ? [] : [{ title: 'الصيانة والمراسلات',
             columns: [{ key: 'item', label: 'البند' }, { key: 'v', label: 'العدد', num: true }],
             rows: [
               { item: 'أوامر صيانة مفتوحة', v: orders.length }, { item: 'منها متأخرة عن الموعد', v: late },
               { item: 'منها والمركبة عاملة', v: orders.filter(o => o.running).length },
               { item: 'كتب صادرة', v: out_.length }, { item: 'منها بانتظار الرد', v: out_.filter(l => l.status === 'pending').length },
               { item: 'كتب واردة', v: letters.filter(l => l.direction === 'in').length },
-            ], empty: '' },
+            ], empty: '' }]),
         ] };
     }
   }

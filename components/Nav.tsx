@@ -12,8 +12,8 @@ const GROUPS: { title: string; items: { href: string; label: string; icon: IconN
   ] },
   { title: 'العمليات', items: [
     { href: '/vehicles', label: 'المركبات', icon: 'truck' },
-    { href: '/maintenance', label: 'الصيانة', icon: 'wrench' },
-    { href: '/letters', label: 'الكتب والمراسلات', icon: 'mail' },
+    { href: '/maintenance', label: 'الصيانة', icon: 'wrench', admin: true },
+    { href: '/letters', label: 'الكتب والمراسلات', icon: 'mail', admin: true },
   ] },
   { title: 'الإعدادات', items: [
     { href: '/types', label: 'أنواع المركبات', icon: 'layers', admin: true },

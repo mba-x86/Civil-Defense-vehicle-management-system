@@ -20,7 +20,9 @@ export default async function VehicleDetails({ params, searchParams }: { params:
   const { error } = await searchParams;
   const v = await getVehicle(id);
   if (!v) notFound();
-  const [orders, letters, me] = await Promise.all([getVehicleOrders(id), getVehicleLetters(id), getMe()]);
+  const me = await getMe();
+  const admin = me?.role === 'admin';
+  const [orders, letters] = admin ? await Promise.all([getVehicleOrders(id), getVehicleLetters(id)]) : [[], []];
   const today = todayISO();
   const byId = new Map(letters.map(l => [l.id, l]));
   const st = statusMeta(v.status, v.is_running);
@@ -45,7 +47,7 @@ export default async function VehicleDetails({ params, searchParams }: { params:
         <div className="acts">
           {v.status === 'maintenance'
             ? <Link className="btn btn-s" href="/maintenance">متابعة الصيانة</Link>
-            : me?.role === 'admin' && <Link className="btn btn-p" href={`/maintenance/new?vehicle=${v.id}`}>إرسال للصيانة</Link>}
+            : admin && <Link className="btn btn-p" href={`/maintenance/new?vehicle=${v.id}`}>إرسال للصيانة</Link>}
           <Link className="btn btn-s" href={`/vehicles/${v.id}/edit`}>تعديل</Link>
           <form action={deleteVehicle}><input type="hidden" name="id" value={v.id} /><ConfirmButton label="حذف" danger title={`حذف المركبة ${v.code}؟`} confirmText="سيُحذف سجل المركبة وكل سجل صيانتها نهائياً، ولا يمكن التراجع." confirmLabel="حذف نهائي" /></form>
         </div>
@@ -78,6 +80,7 @@ export default async function VehicleDetails({ params, searchParams }: { params:
         </section>
       </div>
 
+      {admin && (<>
       <section className="card" aria-labelledby="h-letters">
         <div className="card-h"><h2 id="h-letters">الكتب والمراسلات</h2><Link className="btn btn-s btn-sm" href={`/letters/new?vehicle=${v.id}`}><Icon name="plus" size={16} />كتاب جديد</Link></div>
         {letters.length === 0 ? <p className="empty-s"><Icon name="mail" size={18} />لا كتب مرتبطة بهذه المركبة.</p> : (
@@ -113,6 +116,7 @@ export default async function VehicleDetails({ params, searchParams }: { params:
           </ul>
         )}
       </section>
+      </>)}
     </>
   );
 }

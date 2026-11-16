@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import { Icon } from '@/components/Icon';
 import { AutoSubmit } from '@/components/vehicles/AutoSubmit';
-import { REPORTS, buildReport } from '@/lib/reports';
+import { buildReport, reportsFor } from '@/lib/reports';
+import { getMe } from '@/lib/auth';
 import { getStations } from '@/lib/queries';
 
 export const metadata = { title: 'التقارير' };
@@ -10,7 +11,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export default async function ReportsPage({ searchParams }: { searchParams: Promise<{ station?: string }> }) {
   const { station: raw = '' } = await searchParams;
   const station = UUID.test(raw) ? raw : '';
-  const [stations, counts] = await Promise.all([getStations(), Promise.all(REPORTS.map(r => buildReport(r.key, station || undefined).then(x => x.count)))]);
+  const admin = (await getMe())?.role === 'admin';
+  const REPORTS = reportsFor(admin);
+  const [stations, counts] = await Promise.all([getStations(), Promise.all(REPORTS.map(r => buildReport(r.key, station || undefined, admin).then(x => x.count)))]);
   const qs = station ? `?station=${station}` : '';
   const groups = [...new Set(REPORTS.map(r => r.group))];
   return (

@@ -4,7 +4,8 @@ import { Icon } from '@/components/Icon';
 import { PrintButton } from '@/components/reports/PrintButton';
 import { AutoSubmit } from '@/components/vehicles/AutoSubmit';
 import { BRAND } from '@/lib/brand';
-import { REPORTS, buildReport, isReportKey } from '@/lib/reports';
+import { REPORTS, buildReport, isReportKey, reportsFor } from '@/lib/reports';
+import { getMe } from '@/lib/auth';
 import { getStations } from '@/lib/queries';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -16,9 +17,10 @@ export async function generateMetadata({ params }: { params: Promise<{ key: stri
 
 export default async function ReportView({ params, searchParams }: { params: Promise<{ key: string }>; searchParams: Promise<{ station?: string }> }) {
   const [{ key }, { station: raw = '' }] = await Promise.all([params, searchParams]);
-  if (!isReportKey(key)) notFound();
+  const admin = (await getMe())?.role === 'admin';
+  if (!isReportKey(key) || !reportsFor(admin).some(x => x.key === key)) notFound();
   const station = UUID.test(raw) ? raw : '';
-  const [r, stations] = await Promise.all([buildReport(key, station || undefined), getStations()]);
+  const [r, stations] = await Promise.all([buildReport(key, station || undefined, admin), getStations()]);
   const qs = station ? `?station=${station}` : '';
   return (
     <>

@@ -39,7 +39,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <form action={signOut} className="logout"><button className="btn btn-s btn-i" type="submit" aria-label="تسجيل الخروج"><Icon name="out" /></button></form>
         </div>
         <main className="content">{children}</main>
-        <TabBar />
+        <TabBar admin={me?.role === 'admin'} />
       </div>
     </div>
   );

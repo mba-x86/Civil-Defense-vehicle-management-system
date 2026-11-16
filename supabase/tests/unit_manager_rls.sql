@@ -26,6 +26,8 @@ select pg_temp.t('maintenance on other unit vehicle (expect BLOCKED)', format($q
 select pg_temp.t('send own vehicle to maintenance (expect BLOCKED)', format($q$select start_maintenance(%L, 'corrective', 'normal', 'اختبار الصلاحيات', null, null)$q$, (select mv from ids)));
 select pg_temp.t('set own vehicle status to maintenance (expect BLOCKED)', format($q$update vehicles set status = 'maintenance' where id = %L$q$, (select mv from ids)));
 select pg_temp.t('letter on other unit vehicle (expect BLOCKED)', format($q$insert into letters (vehicle_id, subject) values (%L, 'اختبار')$q$, (select ov from ids)));
+select pg_temp.t('read own unit letters (expect rows=0)', $q$select 1 from letters$q$);
+select pg_temp.t('read own unit maintenance (expect rows=0)', $q$select 1 from maintenance_orders$q$);
 select pg_temp.t('add vehicle type (expect BLOCKED)', $q$insert into vehicle_types (name) values ('QA type')$q$);
 select pg_temp.t('add unit (expect BLOCKED)', $q$insert into stations (name) values ('QA unit')$q$);
 select pg_temp.t('edit workshop (expect rows=0)', format($q$update workshops set phone = '000000' where id = %L$q$, (select w from ids)));

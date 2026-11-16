@@ -719,3 +719,6 @@ html[data-nav=collapsed] .sb-me { display: none; }
 .ws-card { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; margin: 0; padding: 10px 12px; border: 1px solid var(--bd); border-radius: var(--r-md); background: var(--muted); font-size: 13px; }
 .ws-card > div { display: contents; } .ws-card dt { color: var(--tx2); } .ws-card dd { margin: 0; }
 .ws-new { display: flex; flex-direction: column; gap: 12px; padding: 12px; border: 1px dashed var(--bd-strong); border-radius: var(--r-md); }
+
+.cmd-stats:has(> :nth-child(3):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.dash-unit .d-docs, .dash-unit .d-types { grid-row: 1; }

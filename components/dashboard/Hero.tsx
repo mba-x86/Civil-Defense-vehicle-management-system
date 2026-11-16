@@ -59,7 +59,7 @@ export function Hero({ today, unit, canSend = true, vehicles, pendingLetters, ou
       s: <>{out ? 'متوقفة عن العمل' : 'لا مركبات متوقفة'}</> },
     { l: 'كتب بانتظار الرد', n: pendingLetters, of: outgoingLetters, href: '/letters?f=pending', acc: 'var(--info-bd)',
       s: <>{oldestWait !== null ? <>أقدمها منذ <em>{oldestWait === 0 ? 'اليوم' : plural(oldestWait)}</em></> : 'كل الصادر تم الرد عليه'}</> },
-  ];
+  ].filter(x => canSend || x.href !== '/letters?f=pending');
 
 
   return (
@@ -74,7 +74,7 @@ export function Hero({ today, unit, canSend = true, vehicles, pendingLetters, ou
         </div>
         <div className="cmd-acts">
           <Link className="btn btn-s btn-sm" href="/vehicles/new"><Icon name="plus" size={16} />مركبة</Link>
-          <Link className="btn btn-s btn-sm" href="/letters/new"><Icon name="mail" size={16} />كتاب</Link>
+          {canSend && <Link className="btn btn-s btn-sm" href="/letters/new"><Icon name="mail" size={16} />كتاب</Link>}
           {canSend && <Link className="btn btn-p btn-sm" href="/maintenance/new"><Icon name="wrench" size={16} />إرسال للصيانة</Link>}
         </div>
       </header>

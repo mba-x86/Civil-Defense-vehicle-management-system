@@ -9,7 +9,9 @@ import { getMe } from '@/lib/auth';
 export const metadata = { title: 'لوحة التحكم' };
 
 export default async function Dashboard() {
-  const [fleet, orders, letters, me, stations] = await Promise.all([getFleet(), getOpenOrders(), getLetters(), getMe(), getStations()]);
+  const me = await getMe();
+  const admin = me?.role === 'admin';
+  const [fleet, orders, letters, stations] = await Promise.all([getFleet(), admin ? getOpenOrders() : [], admin ? getLetters() : [], getStations()]);
   const unit = me?.role === 'unit_manager' ? stations.find(s => s.id === me.stationId)?.name : null;
   const pending = letters.filter(l => l.status === 'pending').sort((a, b) => a.letter_date.localeCompare(b.letter_date));
   const today = todayISO();
@@ -36,12 +38,13 @@ export default async function Dashboard() {
 
   return (
     <>
-      <Hero today={formatDate(today)} unit={unit} canSend={me?.role === 'admin'}
+      <Hero today={formatDate(today)} unit={unit} canSend={admin}
         vehicles={fleet.map(v => ({ status: v.status, running: v.is_running }))}
         pendingLetters={pending.length} outgoingLetters={letters.filter(l => l.direction === 'out').length}
         oldestWait={pending.length ? daysSince(pending[0].letter_date, today) : null} lateOrders={late} />
 
-      <div className="dash">
+      <div className={`dash${admin ? '' : ' dash-unit'}`}>
+        {admin && (
         <section className="card panel d-maint" aria-labelledby="h-maint">
           <div className="card-h">
             <h2 id="h-maint">الصيانة الجارية</h2>
@@ -77,6 +80,7 @@ export default async function Dashboard() {
             </div>
           )}
         </section>
+        )}
 
         <section id="alerts" className="card panel d-docs" aria-labelledby="h-docs">
           <div className="card-h">
@@ -121,6 +125,7 @@ export default async function Dashboard() {
           )}
         </section>
 
+        {admin && (
         <section className="card panel d-letters" aria-labelledby="h-letters">
           <div className="card-h">
             <h2 id="h-letters">كتب صادرة بانتظار الرد</h2>
@@ -150,9 +155,10 @@ export default async function Dashboard() {
             </ul>
           )}
         </section>
+        )}
 
         <section className="card panel d-types" aria-labelledby="h-types">
-          <div className="card-h"><h2 id="h-types">الجاهزية حسب نوع المركبة</h2><Link href="/types" className="xs">الأنواع</Link></div>
+          <div className="card-h"><h2 id="h-types">الجاهزية حسب نوع المركبة</h2>{admin && <Link href="/types" className="xs">الأنواع</Link>}</div>
           {byType.length === 0 ? <p className="empty-s"><Icon name="truck" size={18} />لا مركبات بعد.</p> : (
             <ul className="tbl">
               {byType.map(t => (
