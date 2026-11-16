@@ -70,7 +70,7 @@ export default async function LetterPage({ params, searchParams }: { params: Pro
         {!incoming && <section className="card" aria-labelledby="h-r">
           <div className="card-h"><h2 id="h-r">الرد على الكتاب</h2></div>
           {l.status === 'pending' ? (
-            <div className="pad"><p className="sub rp-h">لم يُرد على الكتاب بعد. عند وصول الرد سجّله هنا، ثم أرسل المركبة للصيانة.</p>
+            <div className="pad"><p className="sub rp-h">لم يُرد على الكتاب بعد. عند وصول الرد سجّله هنا على هذا الكتاب (لا تضفه ككتاب وارد)، ثم أرسل المركبة للصيانة.</p>
               <ReplyForm id={l.id} today={today} supabaseUrl={url} supabaseKey={key} /></div>
           ) : (
             <>

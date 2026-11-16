@@ -8,7 +8,7 @@ import { DetailField } from '@/components/DetailField';
 import { StageNotesHistory } from '@/components/maintenance/StageNotes';
 import { KindBadge, PriorityBadge } from '@/components/StatusBadges';
 import { deleteVehicle } from '@/lib/actions';
-import { DIRECTION_META, LETTER_META, LEVEL_BADGE, STAGES, statusMeta, docLevel, docNote, formatDate, todayISO } from '@/lib/domain';
+import { runMeta, DIRECTION_META, LETTER_META, LEVEL_BADGE, STAGES, statusMeta, docLevel, docNote, formatDate, todayISO } from '@/lib/domain';
 import { getVehicle, getVehicleLetters, getVehicleOrders } from '@/lib/queries';
 
 export const metadata = { title: 'تفاصيل المركبة' };
@@ -20,7 +20,7 @@ export default async function VehicleDetails({ params, searchParams }: { params:
   if (!v) notFound();
   const [orders, letters] = await Promise.all([getVehicleOrders(id), getVehicleLetters(id)]);
   const today = todayISO();
-  const st = statusMeta(v.status, v.maint_running);
+  const st = statusMeta(v.status, v.is_running);
   const docs = [
     { label: 'التأمين', iso: v.insurance_expiry }, { label: 'الترخيص', iso: v.license_expiry }, { label: 'الصيانة القادمة', iso: v.next_service_date },
   ];
@@ -35,7 +35,7 @@ export default async function VehicleDetails({ params, searchParams }: { params:
       {error && <div role="alert" className="callout c-bad"><div><h3>{error}</h3></div></div>}
       <div className="ph">
         <div>
-          <div className="acts"><h1 className="mc-code"><bdi>{v.code}</bdi></h1><Badge cls={st.badge}>{st.label}</Badge></div>
+          <div className="acts"><h1 className="mc-code"><bdi>{v.code}</bdi></h1><Badge cls={st.badge}>{st.label}</Badge><Badge cls={runMeta(v.is_running).badge}>{runMeta(v.is_running).label}</Badge></div>
           <p className="mc-sub"><span>{v.vehicle_types?.name}</span><span aria-hidden="true">·</span><span>{v.stations?.name}</span>
             {v.plate && <><span aria-hidden="true">·</span><span>اللوحة <bdi dir="ltr">{v.plate}</bdi></span></>}</p>
         </div>

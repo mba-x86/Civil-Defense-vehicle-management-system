@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { Badge } from '@/components/Badge';
 import { Icon } from '@/components/Icon';
-import { LEVEL_BADGE, STATUS_META, statusMeta, docLevel, docNote, todayISO, type VehicleStatus } from '@/lib/domain';
+import { LEVEL_BADGE, STATUS_META, runMeta, statusMeta, docLevel, docNote, todayISO, type VehicleStatus } from '@/lib/domain';
 import { getStations, getTypes } from '@/lib/queries';
 import { createClient } from '@/lib/supabase/server';
 import type { VehicleRow } from '@/lib/types';
@@ -21,6 +21,7 @@ export default async function VehiclesPage({ searchParams }: { searchParams: SP 
   const type = UUID.test(one(sp.type)) ? one(sp.type) : '';
   const station = UUID.test(one(sp.station)) ? one(sp.station) : '';
   const status = STATUSES.includes(one(sp.status) as VehicleStatus) ? (one(sp.status) as VehicleStatus) : '';
+  const run = one(sp.run) === '1' ? '1' : one(sp.run) === '0' ? '0' : '';
   const page = Math.max(1, Number.parseInt(one(sp.page), 10) || 1);
 
   const supabase = await createClient();
@@ -29,6 +30,7 @@ export default async function VehiclesPage({ searchParams }: { searchParams: SP 
   if (type) query = query.eq('type_id', type);
   if (station) query = query.eq('station_id', station);
   if (status) query = query.eq('status', status);
+  if (run) query = query.eq('is_running', run === '1');
 
   const [{ data, count, error }, types, stations] = await Promise.all([query, getTypes(), getStations()]);
   if (error) throw new Error(error.message);
@@ -38,12 +40,12 @@ export default async function VehiclesPage({ searchParams }: { searchParams: SP 
   const today = todayISO();
   const href = (p: number) => {
     const u = new URLSearchParams();
-    if (q) u.set('q', q); if (type) u.set('type', type); if (station) u.set('station', station); if (status) u.set('status', status);
+    if (q) u.set('q', q); if (type) u.set('type', type); if (station) u.set('station', station); if (status) u.set('status', status); if (run) u.set('run', run);
     if (p > 1) u.set('page', String(p));
     const s = u.toString();
     return s ? `/vehicles?${s}` : '/vehicles';
   };
-  const filtered = !!(q || type || station || status);
+  const filtered = !!(q || type || station || status || run);
 
   return (
     <>
@@ -70,6 +72,10 @@ export default async function VehiclesPage({ searchParams }: { searchParams: SP 
             <label className="lbl" htmlFor="status">الحالة</label>
             <select id="status" name="status" className="in" defaultValue={status}><option value="">الكل</option>{STATUSES.map(s => <option key={s} value={s}>{STATUS_META[s].label}</option>)}</select>
           </div>
+          <div className="fld" style={{ flex: '1 1 130px' }}>
+            <label className="lbl" htmlFor="run">التشغيل</label>
+            <select id="run" name="run" className="in" defaultValue={run}><option value="">الكل</option><option value="1">شغالة</option><option value="0">متوقفة</option></select>
+          </div>
           <div className="acts"><button className="btn btn-p" type="submit"><Icon name="search" />تطبيق</button>{filtered && <Link className="btn btn-s" href="/vehicles">مسح</Link>}</div>
         </form>
 
@@ -89,7 +95,7 @@ export default async function VehiclesPage({ searchParams }: { searchParams: SP 
                 <div key={v.id} className="vrow" role="listitem">
                   <span className="v-id"><Link className="vid" href={`/vehicles/${v.id}`}><bdi>{v.code}</bdi></Link><br /><span className="xs"><bdi>{v.plate ?? '—'}</bdi></span></span>
                   <span className="v-meta"><span>{v.vehicle_types?.name}</span><span className="xs">{v.stations?.name}</span></span>
-                  <span className="v-status"><Badge cls={statusMeta(v.status, v.maint_running).badge}>{statusMeta(v.status, v.maint_running).label}</Badge></span>
+                  <span className="v-status"><Badge cls={statusMeta(v.status, v.is_running).badge}>{statusMeta(v.status, v.is_running).label}</Badge><span className={`run run-${v.is_running ? 'on' : 'off'}`}>{runMeta(v.is_running).label}</span></span>
                   <span className="v-docs">
                     <Badge cls={`${LEVEL_BADGE[ins.level]} dchip${ins.level === 'ok' ? ' ok' : ''}`}><span className="dl">التأمين: </span>{docNote(ins.level, ins.days)}</Badge>
                     <Badge cls={`${LEVEL_BADGE[lic.level]} dchip${lic.level === 'ok' ? ' ok' : ''}`}><span className="dl">الترخيص: </span>{docNote(lic.level, lic.days)}</Badge>

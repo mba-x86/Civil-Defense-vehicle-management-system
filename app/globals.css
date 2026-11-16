@@ -505,3 +505,8 @@ a.kpi:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(15, 23, 4
 .sn-f .in { height: auto; padding: 8px 12px; resize: vertical; flex: 1; min-height: 44px; }
 .sn-h { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
 @media (max-width: 640px) { .sn-f { flex-direction: column; align-items: stretch; } }
+
+.run { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; margin-top: 4px; }
+.run::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.run-on { color: var(--ok); } .run-off { color: var(--bad); }
+.v-status { display: flex; flex-direction: column; align-items: flex-start; }

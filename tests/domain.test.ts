@@ -73,7 +73,7 @@ describe('groupAlerts', () => {
   });
 });
 
-import { daysSince, statusMeta } from '@/lib/domain';
+import { daysSince, runMeta, statusMeta } from '@/lib/domain';
 import { parseFiles } from '@/lib/schemas';
 
 describe('letters', () => {
@@ -95,5 +95,7 @@ describe('letters', () => {
     expect(daysSince('2026-11-20', '2026-11-16')).toBe(0);
     expect(statusMeta('maintenance', true).label).toBe('في الصيانة · تعمل');
     expect(statusMeta('maintenance', false).label).toBe('في الصيانة');
+    expect(runMeta(true).label).toBe('شغالة');
+    expect(runMeta(false).label).toBe('متوقفة');
   });
 });

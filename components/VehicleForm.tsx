@@ -20,7 +20,7 @@ export function VehicleForm({ vehicle, types, stations }: { vehicle?: Vehicle; t
           <Field name="type_id" label="النوع" required initial={v?.type_id} options={types.map(t => ({ value: t.id, label: t.name }))} hint={types.length ? undefined : 'لا توجد أنواع'} />
           <Field name="station_id" label="المركز" required initial={v?.station_id} options={stations.map(s => ({ value: s.id, label: s.name }))} />
           {v && v.status !== 'maintenance' && (
-            <Field name="status" label="الحالة" initial={v.status} options={[{ value: 'ready', label: 'جاهزة' }, { value: 'out_of_service', label: 'خارج الخدمة' }]} />
+            <Field name="status" label="الحالة" initial={v.status} options={[{ value: 'ready', label: 'جاهزة (شغالة)' }, { value: 'out_of_service', label: 'خارج الخدمة (متوقفة)' }]} />
           )}
         </div>
         <p className="xs"><Link href="/types">إدارة الأنواع</Link> · <Link href="/stations">إدارة المراكز</Link></p>

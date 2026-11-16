@@ -7,7 +7,7 @@ export type Station = RefRow & { governorate: string | null; phone: string | nul
 export type Vehicle = {
   id: string; code: string; plate: string | null; vin: string | null; make: string | null; model: string | null;
   year: number | null; fuel: string | null; mileage_km: number | null; equipment: string | null; notes: string | null;
-  type_id: string; station_id: string; status: VehicleStatus; maint_running: boolean;
+  type_id: string; station_id: string; status: VehicleStatus; is_running: boolean;
   insurance_expiry: string | null; license_expiry: string | null; next_service_date: string | null;
 };
 export type VehicleRow = Vehicle & { vehicle_types: { name: string } | null; stations: { name: string } | null };

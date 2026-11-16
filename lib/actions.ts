@@ -82,11 +82,14 @@ export async function saveVehicle(_: FormState, fd: FormData): Promise<FormState
   if (id) {
     const { data: current } = await supabase.from('vehicles').select('status').eq('id', id).single();
     // Status is owned by the maintenance workflow while a vehicle is in the workshop.
-    const patch = current?.status === 'maintenance' ? { ...parsed.data, status: 'maintenance' as const } : parsed.data;
+    // Outside maintenance the running flag follows the status (ready = running, out of service = stopped).
+    const patch = current?.status === 'maintenance'
+      ? { ...parsed.data, status: 'maintenance' as const }
+      : { ...parsed.data, is_running: parsed.data.status === 'ready' };
     const { error } = await supabase.from('vehicles').update(patch).eq('id', id);
     if (error) return { error: dbMessage(error), values };
   } else {
-    const { data, error } = await supabase.from('vehicles').insert(parsed.data).select('id').single();
+    const { data, error } = await supabase.from('vehicles').insert({ ...parsed.data, is_running: parsed.data.status === 'ready' }).select('id').single();
     if (error) return { error: dbMessage(error), values };
     savedId = data.id;
   }
@@ -218,7 +221,7 @@ export async function markReplied(_: FormState, fd: FormData): Promise<FormState
   const files = parseFiles(values.files, id);
   if (files === null) return { error: 'تعذّر قراءة الملفات المرفوعة، أعد رفعها', values };
   const supabase = await createClient();
-  const { data, error } = await supabase.from('letters').update({ status: 'replied', ...parsed.data }).eq('id', id).select('id');
+  const { data, error } = await supabase.from('letters').update({ status: 'replied', ...parsed.data }).eq('id', id).eq('direction', 'out').select('id');
   if (error) return { error: dbMessage(error), values };
   if (!data?.length) return { error: dbMessage({ code: 'P0002', message: '' }), values };
   const fileErr = await insertFiles(id, 'reply', files);
@@ -231,7 +234,7 @@ export async function reopenLetter(fd: FormData): Promise<void> {
   const id = String(fd.get('id') ?? '');
   const supabase = await createClient();
   const { error } = await supabase.from('letters')
-    .update({ status: 'pending', reply_date: null, reply_number: null, reply_note: null }).eq('id', id);
+    .update({ status: 'pending', reply_date: null, reply_number: null, reply_note: null }).eq('id', id).eq('direction', 'out');
   if (error) redirect(`/letters/${id}?error=${encodeURIComponent(dbMessage(error))}`);
   revalidatePath('/', 'layout');
   redirect(`/letters/${id}`);

@@ -28,7 +28,7 @@ function Ring({ parts, total, label }: { parts: { v: number; c: string }[]; tota
 export default async function Dashboard() {
   const [fleet, orders, stations, letters] = await Promise.all([getFleet(), getOpenOrders(), getStations(), getLetters()]);
   const pending = letters.filter(l => l.status === 'pending').sort((a, b) => a.letter_date.localeCompare(b.letter_date));
-  const running = fleet.filter(v => v.status === 'maintenance' && v.maint_running).length;
+  const running = fleet.filter(v => v.status === 'maintenance' && v.is_running).length;
   const today = todayISO();
   const alerts = buildAlerts(fleet, today);
   const groups = groupAlerts(alerts);
@@ -40,7 +40,7 @@ export default async function Dashboard() {
   const late = orders.filter(o => o.expected_date && o.expected_date < today).length;
 
   const kpis: { label: string; v: number; sub: string; href: string; icon: IconName; tone: string }[] = [
-    { label: 'إجمالي المركبات', v: total, sub: `في ${stations.length} مراكز`, href: '/vehicles', icon: 'truck', tone: 'info' },
+    { label: 'إجمالي المركبات', v: total, sub: `${fleet.filter(v => v.is_running).length} شغالة · ${fleet.filter(v => !v.is_running).length} متوقفة`, href: '/vehicles', icon: 'truck', tone: 'info' },
     { label: 'جاهزة للخدمة', v: ready, sub: `${pct(ready)}% من الأسطول`, href: '/vehicles?status=ready', icon: 'check', tone: 'ok' },
     { label: 'في الصيانة', v: maint, sub: [late ? `${late} متأخرة عن الموعد` : 'لا تأخير', running ? `${running} منها تعمل` : ''].filter(Boolean).join(' · '), href: '/maintenance', icon: 'wrench', tone: 'warn' },
     { label: 'خارج الخدمة', v: out, sub: `${pct(out)}% من الأسطول`, href: '/vehicles?status=out_of_service', icon: 'ban', tone: 'bad' },

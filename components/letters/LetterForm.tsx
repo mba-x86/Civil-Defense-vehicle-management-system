@@ -10,7 +10,7 @@ import type { Letter, LetterDirection } from '@/lib/types';
 
 const DIRS: { v: LetterDirection; label: string; hint: string }[] = [
   { v: 'out', label: 'صادر', hint: 'كتاب أرسلناه ونتابع الرد عليه.' },
-  { v: 'in', label: 'وارد', hint: 'كتاب وصلنا من جهة أخرى، لا يحتاج متابعة رد.' },
+  { v: 'in', label: 'وارد', hint: 'كتاب مستقل وصلنا من جهة أخرى. الرد على كتاب صادر يُسجَّل من صفحة ذلك الكتاب، لا كوارد.' },
 ];
 
 /** New letter (with uploader) or edit (files are managed on the letter page). */
