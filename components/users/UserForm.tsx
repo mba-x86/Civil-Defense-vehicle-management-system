@@ -3,15 +3,15 @@
 import { useState } from 'react';
 import { Field, FormShell } from '@/components/FormShell';
 import { FormSection } from '@/components/FormSection';
-import { createUser, updateUser } from '@/lib/userActions';
+import { saveUser } from '@/lib/userActions';
 
 type U = { id: string; email: string; name: string | null; role: 'admin' | 'unit_manager'; stationId: string | null };
 
 export function UserForm({ user, stations, initialStation, self }: { user?: U; stations: { id: string; name: string }[]; initialStation?: string; self?: boolean }) {
   const [role, setRole] = useState<'admin' | 'unit_manager'>(user?.role ?? 'unit_manager');
   return (
-    <FormShell action={user ? updateUser : createUser} id={user?.id} submitLabel={user ? 'حفظ التعديلات' : 'إنشاء الحساب'} cancelHref="/users" framed
-      note={user ? 'تسري تغييرات الصلاحية عند الدخول التالي للمستخدم أو خلال ساعة.' : 'سلّم المستخدم البريد وكلمة المرور، ويمكنه الدخول مباشرة.'}>
+    <FormShell action={saveUser} id={user?.id} submitLabel={user ? 'حفظ التعديلات' : 'إنشاء الحساب'} cancelHref="/users" framed
+      note={user ? 'تغيير الصلاحية أو الوحدة يُنهي جلسات المستخدم المفتوحة ويطبَّق خلال دقائق.' : 'سلّم المستخدم البريد وكلمة المرور، ويمكنه الدخول مباشرة.'}>
       <FormSection n={1} title="الصلاحية">
         <div className="seg" role="radiogroup" aria-label="الصلاحية">
           {([['unit_manager', 'مدير وحدة', 'يدير مركبات وحدته فقط: إضافة وتعديل وصيانة وكتب وتقارير.'], ['admin', 'مدير النظام', 'كل الوحدات، والأنواع والوحدات، وإدارة المستخدمين.']] as const).map(([v, l, h]) => (
