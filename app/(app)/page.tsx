@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { Badge } from '@/components/Badge';
+import { CountUp } from '@/components/CountUp';
 import { Icon, type IconName } from '@/components/Icon';
 import { STAGES, buildAlerts, daysSince, groupAlerts, daysInWorkshop, formatDate, plural, todayISO } from '@/lib/domain';
 import { getFleet, getLetters, getOpenOrders, getStations } from '@/lib/queries';
@@ -70,7 +71,7 @@ export default async function Dashboard() {
             <span className="kpi-ic"><Icon name={k.icon} size={18} /></span>
             <span className="kpi-b">
               <span className="kpi-l">{k.label}</span>
-              <span className="kpi-v">{k.v}</span>
+              <span className="kpi-v"><CountUp to={k.v} /></span>
               <span className="kpi-s">{k.sub}</span>
             </span>
           </Link>
@@ -88,7 +89,7 @@ export default async function Dashboard() {
                 <div className="ring-w">
                   <Ring total={total} label={`${ready} جاهزة، ${maint} في الصيانة، ${out} خارج الخدمة`}
                     parts={[{ v: ready, c: ST.ready }, { v: maint, c: ST.maintenance }, { v: out, c: ST.out_of_service }]} />
-                  <span className="ring-v"><strong>{pct(ready)}%</strong><span className="xs">جاهزية</span></span>
+                  <span className="ring-v"><strong><CountUp to={pct(ready)} />%</strong><span className="xs">جاهزية</span></span>
                 </div>
                 <ul className="legend-v">
                   <li><span className="dot" style={{ background: ST.ready }} />جاهزة<strong>{ready}</strong></li>

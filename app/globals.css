@@ -434,3 +434,52 @@ h1.mc-code { font-size: 22px; }
   .lt-r { grid-template-columns: minmax(0, 1fr) auto; }
   .lt-v { grid-column: 1 / -1; flex-direction: row; gap: 8px; align-items: baseline; }
 }
+
+/* ---------- Motion (disabled by the prefers-reduced-motion rule above) ---------- */
+@keyframes in-side { from { opacity: 0; transform: translateX(-18px); } to { opacity: 1; transform: none; } }
+@keyframes in-up { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes in-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes grow-x { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes pop { 0% { transform: scale(.6); opacity: 0; } 70% { transform: scale(1.12); } 100% { transform: scale(1); opacity: 1; } }
+@keyframes ring-in { from { opacity: 0; transform: rotate(-70deg) scale(.88); } to { opacity: 1; transform: none; } }
+@keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@keyframes sheet-in { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes modal-in { from { opacity: 0; transform: translateY(14px) scale(.97); } to { opacity: 1; transform: none; } }
+
+/* Pages slide in from the leading side (RTL: from the left) and settle in order. */
+.content > * { animation: in-side .38s cubic-bezier(.2, .8, .2, 1) both; }
+.content > :nth-child(2) { animation-delay: .04s; } .content > :nth-child(3) { animation-delay: .08s; }
+.content > :nth-child(4) { animation-delay: .12s; } .content > :nth-child(n+5) { animation-delay: .16s; }
+.dash > * { animation: in-up .42s cubic-bezier(.2, .8, .2, 1) both; }
+.dash > :nth-child(2) { animation-delay: .06s; } .dash > :nth-child(3) { animation-delay: .12s; } .dash > :nth-child(4) { animation-delay: .18s; }
+.list > li, .lt > li, .mc-list > * { animation: in-fade .35s ease both; }
+.list > li:nth-child(2), .lt > li:nth-child(2) { animation-delay: .03s; } .list > li:nth-child(3), .lt > li:nth-child(3) { animation-delay: .06s; }
+.list > li:nth-child(4), .lt > li:nth-child(4) { animation-delay: .09s; } .list > li:nth-child(n+5), .lt > li:nth-child(n+5) { animation-delay: .12s; }
+
+/* Data fills in */
+.sbar > span { transform-origin: right center; animation: grow-x .7s cubic-bezier(.2, .8, .2, 1) .15s both; }
+.segs .sg.on, .mp-bar > span { transform-origin: right center; animation: grow-x .5s cubic-bezier(.2, .8, .2, 1) .15s both; }
+.ring { animation: ring-in .8s cubic-bezier(.2, .8, .2, 1) both; }
+.mp-step .mp-node { animation: pop .4s cubic-bezier(.2, .8, .2, 1) both; }
+.mp-step:nth-child(2) .mp-node { animation-delay: .06s; } .mp-step:nth-child(3) .mp-node { animation-delay: .12s; }
+.mp-step:nth-child(4) .mp-node { animation-delay: .18s; } .mp-step:nth-child(5) .mp-node { animation-delay: .24s; }
+.mp-step + .mp-step::before { transform-origin: right center; animation: grow-x .5s ease .1s both; }
+
+/* Touch feedback */
+.btn { transition: transform .12s ease, background-color .15s, border-color .15s, box-shadow .15s; }
+.btn:active:not(:disabled) { transform: scale(.97); }
+a.kpi { transition: transform .18s ease, box-shadow .18s ease, border-color .15s; }
+a.kpi:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(15, 23, 42, .08); }
+.nav-i { transition: background-color .15s, transform .18s ease; }
+.nav-i:hover { transform: translateX(-3px); }
+.tab.on svg { animation: pop .35s cubic-bezier(.2, .8, .2, 1); }
+.badge { transition: background-color .2s, color .2s; }
+
+/* Dialogs and sheets */
+.modal[open] { animation: modal-in .22s cubic-bezier(.2, .8, .2, 1); }
+.modal[open]::backdrop { animation: in-fade .22s ease; }
+@media (max-width: 600px) { .modal[open] { animation: sheet-in .28s cubic-bezier(.2, .8, .2, 1); } }
+
+/* Loading skeleton */
+.sk { background-image: linear-gradient(90deg, transparent 0, rgba(255, 255, 255, .7) 50%, transparent 100%); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }
+.main, .content { overflow-x: clip; }
