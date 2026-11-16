@@ -5,9 +5,10 @@ import { Icon } from '@/components/Icon';
 import { ClampText } from '@/components/ClampText';
 import { ConfirmButton } from '@/components/ConfirmButton';
 import { DetailField } from '@/components/DetailField';
+import { StageNotesHistory } from '@/components/maintenance/StageNotes';
 import { KindBadge, PriorityBadge } from '@/components/StatusBadges';
 import { deleteVehicle } from '@/lib/actions';
-import { LETTER_META, LEVEL_BADGE, STAGES, statusMeta, docLevel, docNote, formatDate, todayISO } from '@/lib/domain';
+import { DIRECTION_META, LETTER_META, LEVEL_BADGE, STAGES, statusMeta, docLevel, docNote, formatDate, todayISO } from '@/lib/domain';
 import { getVehicle, getVehicleLetters, getVehicleOrders } from '@/lib/queries';
 
 export const metadata = { title: 'تفاصيل المركبة' };
@@ -81,7 +82,7 @@ export default async function VehicleDetails({ params, searchParams }: { params:
             {letters.map(l => (
               <li key={l.id}>
                 <Link className="li li-c" href={`/letters/${l.id}`}>
-                  <span className="li-m"><span className="li-t">{l.subject}</span><span className="xs">{l.number ? <>رقم <bdi dir="ltr">{l.number}</bdi> · </> : null}<bdi>{formatDate(l.letter_date)}</bdi></span></span>
+                  <span className="li-m"><span className="li-t">{l.subject}</span><span className="xs"><b className={`dir dir-${l.direction}`}>{DIRECTION_META[l.direction].label}</b> · {l.number ? <>رقم <bdi dir="ltr">{l.number}</bdi> · </> : null}<bdi>{formatDate(l.letter_date)}</bdi></span></span>
                   <Badge cls={LETTER_META[l.status].badge}>{LETTER_META[l.status].label}</Badge>
                 </Link>
               </li>
@@ -100,6 +101,7 @@ export default async function VehicleDetails({ params, searchParams }: { params:
                   <span className="vh-h"><KindBadge k={o.kind} /><PriorityBadge p={o.priority} />
                     <span className="xs"><bdi>{formatDate(o.started_at)}</bdi> ← {o.finished_at ? <bdi>{formatDate(o.finished_at)}</bdi> : 'جارية'}{o.workshop ? ` · ${o.workshop}` : ''}</span></span>
                   <ClampText text={o.description} />
+                  <StageNotesHistory notes={o.maintenance_stage_notes ?? []} />
                 </div>
                 <Badge cls={o.finished_at ? 'b-ok' : 'b-warn'}>{o.finished_at ? 'مكتملة' : STAGES[o.stage - 1]}</Badge>
               </li>

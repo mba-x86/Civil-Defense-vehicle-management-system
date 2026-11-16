@@ -193,10 +193,14 @@ export async function saveLetter(_: FormState, fd: FormData): Promise<FormState>
   const files = parseFiles(values.files, id);
   if (files === null) return { error: 'تعذّر قراءة الملفات المرفوعة، أعد رفعها', values };
   const supabase = await createClient();
-  const { data: existing } = await supabase.from('letters').select('id').eq('id', id).maybeSingle();
+  const { data: existing } = await supabase.from('letters').select('id, direction').eq('id', id).maybeSingle();
+  // Incoming letters are simply «received»; switching an existing letter's direction resets its reply state.
+  const state = parsed.data.direction === 'in'
+    ? { status: 'received' as const, reply_date: null, reply_number: null, reply_note: null }
+    : existing && existing.direction === 'in' ? { status: 'pending' as const } : {};
   const { error } = existing
-    ? await supabase.from('letters').update(parsed.data).eq('id', id)
-    : await supabase.from('letters').insert({ id, ...parsed.data });
+    ? await supabase.from('letters').update({ ...parsed.data, ...state }).eq('id', id)
+    : await supabase.from('letters').insert({ id, ...parsed.data, ...state });
   if (error) return { error: dbMessage(error), values };
   const fileErr = await insertFiles(id, 'letter', files);
   if (fileErr) return { error: 'حُفظ الكتاب لكن تعذّر ربط الملفات، أضفها من صفحة الكتاب', values };
@@ -269,4 +273,26 @@ export async function deleteLetter(fd: FormData): Promise<void> {
   if (files?.length) await supabase.storage.from('letters').remove(files.map(f => f.path));
   revalidatePath('/', 'layout');
   redirect('/letters');
+}
+
+// ───────── Stage notes ─────────
+
+/** Adds a note to the order's current stage (notes stay with the stage they were written in). */
+export async function addStageNote(fd: FormData): Promise<void> {
+  const id = String(fd.get('order_id') ?? '');
+  const note = String(fd.get('note') ?? '').trim().slice(0, 1000);
+  if (!UUID_RE.test(id) || !note) return;
+  const supabase = await createClient();
+  const { data: o } = await supabase.from('maintenance_orders').select('stage').eq('id', id).is('finished_at', null).maybeSingle();
+  if (!o) return;
+  await supabase.from('maintenance_stage_notes').insert({ order_id: id, stage: o.stage, note });
+  revalidatePath('/', 'layout');
+}
+
+export async function deleteStageNote(fd: FormData): Promise<void> {
+  const id = String(fd.get('note_id') ?? '');
+  if (!UUID_RE.test(id)) return;
+  const supabase = await createClient();
+  await supabase.from('maintenance_stage_notes').delete().eq('id', id);
+  revalidatePath('/', 'layout');
 }

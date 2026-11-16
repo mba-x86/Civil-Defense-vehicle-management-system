@@ -3,7 +3,7 @@ import { createClient } from '@/lib/supabase/server';
 import type { LetterDetail, LetterRow, OrderRow, Station, VehicleRow, VehicleType } from '@/lib/types';
 
 const VEHICLE_SELECT = '*, vehicle_types(name), stations(name)';
-const ORDER_SELECT = '*, vehicles(code, plate, vehicle_types(name), stations(name)), letters(number, subject)';
+const ORDER_SELECT = '*, vehicles(code, plate, vehicle_types(name), stations(name)), letters(number, subject), maintenance_stage_notes(id, stage, note, created_at)';
 const LETTER_SELECT = '*, vehicles(code, plate, vehicle_types(name), stations(name))';
 
 function check<T>(res: { data: T | null; error: { message: string } | null }, what: string): T {
@@ -74,11 +74,11 @@ export async function getLetter(id: string): Promise<LetterDetail | null> {
   return data as LetterDetail | null;
 }
 
-export type SendLetter = { id: string; vehicle_id: string; number: string | null; subject: string; status: 'pending' | 'replied'; letter_date: string };
+export type SendLetter = { id: string; vehicle_id: string; direction: 'out' | 'in'; number: string | null; subject: string; status: 'pending' | 'replied' | 'received'; letter_date: string };
 /** Letters not yet attached to a maintenance order, for the send-to-maintenance form. */
 export async function getUnlinkedLetters(): Promise<SendLetter[]> {
   const s = await createClient();
-  const rows = check(await s.from('letters').select('id, vehicle_id, number, subject, status, letter_date, maintenance_orders(id)').order('letter_date', { ascending: false }), 'unlinked letters') as (SendLetter & { maintenance_orders: unknown[] })[];
+  const rows = check(await s.from('letters').select('id, vehicle_id, direction, number, subject, status, letter_date, maintenance_orders(id)').order('letter_date', { ascending: false }), 'unlinked letters') as (SendLetter & { maintenance_orders: unknown[] })[];
   return rows.filter(r => r.maintenance_orders.length === 0).map(({ maintenance_orders: _, ...r }) => r);
 }
 

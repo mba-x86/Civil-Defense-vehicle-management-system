@@ -14,9 +14,9 @@ const GROUPS: { title: string; items: { href: string; label: string; icon: IconN
     ],
   },
   {
-    title: 'الكتب والمراسلات',
+    title: 'المراسلات',
     items: [
-      { href: '/letters', label: 'الكتب', icon: 'mail' },
+      { href: '/letters', label: 'الكتب والمراسلات', icon: 'mail' },
       { href: '/letters/new', label: 'كتاب جديد', icon: 'plus' },
     ],
   },

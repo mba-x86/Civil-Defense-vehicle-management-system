@@ -483,3 +483,25 @@ a.kpi:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(15, 23, 4
 /* Loading skeleton */
 .sk { background-image: linear-gradient(90deg, transparent 0, rgba(255, 255, 255, .7) 50%, transparent 100%); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }
 .main, .content { overflow-x: clip; }
+
+.dir { font-weight: 700; } .dir-out { color: var(--info); } .dir-in { color: var(--tx2); }
+.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.seg-o { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border: 1.5px solid var(--bd-strong); border-radius: 10px; background: #fff; cursor: pointer; transition: border-color .15s, background-color .15s; }
+.seg-o input { position: absolute; opacity: 0; pointer-events: none; }
+.seg-o.on { border-color: var(--primary); background: var(--info-bg); }
+.seg-o:has(input:focus-visible) { outline: 2px solid var(--primary); outline-offset: 2px; }
+.seg-o strong { font-size: 15px; }
+@media (max-width: 520px) { .seg { grid-template-columns: 1fr; } }
+
+/* Stage notes */
+.sn { display: flex; flex-direction: column; gap: 8px; border-top: 1px dashed var(--bd); padding-top: 12px; }
+.sn-c { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; margin-inline-start: 6px; padding: 0 5px; border-radius: 9px; background: var(--info-bg); color: var(--primary); font-size: 11px; }
+.sn-l { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.sn-i { display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; border: 1px solid var(--bd); border-radius: 8px; background: var(--muted); }
+.sn-t { flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; }
+.sn-d { flex: none; padding-top: 2px; }
+.sn-x { height: 24px; min-height: 24px; padding: 0 4px; }
+.sn-f { display: flex; align-items: flex-end; gap: 8px; }
+.sn-f .in { height: auto; padding: 8px 12px; resize: vertical; flex: 1; min-height: 44px; }
+.sn-h { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+@media (max-width: 640px) { .sn-f { flex-direction: column; align-items: stretch; } }

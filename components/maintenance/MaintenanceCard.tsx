@@ -4,6 +4,7 @@ import { ClampText } from '@/components/ClampText';
 import { DetailField } from '@/components/DetailField';
 import { KindBadge, PriorityBadge } from '@/components/StatusBadges';
 import { MaintenanceActions } from '@/components/maintenance/MaintenanceActions';
+import { StageNotes } from '@/components/maintenance/StageNotes';
 import { MaintenanceProgress } from '@/components/maintenance/MaintenanceProgress';
 import { daysInWorkshop, daysUntil, formatDate, plural } from '@/lib/domain';
 import type { OrderRow } from '@/lib/types';
@@ -40,6 +41,7 @@ export function MaintenanceCard({ o, today }: { o: OrderRow; today: string }) {
             <h3 className="mc-lbl">وصف العطل / العمل المطلوب</h3>
             <ClampText text={o.description} />
           </section>
+          <StageNotes o={o} />
         </div>
         <dl className="dfs mc-details">
           <DetailField label="تاريخ البلاغ" sub={`منذ ${plural(daysInWorkshop(o.started_at))} في الورشة`}><bdi>{formatDate(o.started_at)}</bdi></DetailField>

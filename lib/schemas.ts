@@ -74,6 +74,7 @@ export function parseFiles(json: string | undefined, letterId: string) {
 }
 
 export const letterSchema = z.object({
+  direction: z.enum(['out', 'in']).default('out'),
   vehicle_id: z.uuid('اختر المركبة'),
   number: text(60),
   subject: reqText('موضوع الكتاب', 3, 200),

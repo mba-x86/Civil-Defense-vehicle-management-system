@@ -13,7 +13,8 @@ export function statusMeta(status: VehicleStatus, running = false): { label: str
   return status === 'maintenance' && running ? { label: 'في الصيانة · تعمل', badge: 'b-warn' } : STATUS_META[status];
 }
 
-export const LETTER_META = { pending: { label: 'بانتظار الرد', badge: 'b-warn' }, replied: { label: 'تم الرد', badge: 'b-ok' } } as const;
+export const LETTER_META = { pending: { label: 'بانتظار الرد', badge: 'b-warn' }, replied: { label: 'تم الرد', badge: 'b-ok' }, received: { label: 'مستلم', badge: 'b-neu' } } as const;
+export const DIRECTION_META = { out: { label: 'صادر', badge: 'b-info' }, in: { label: 'وارد', badge: 'b-neu' } } as const;
 
 /** Whole days since a plain date (never negative). */
 export function daysSince(iso: string, today: string): number {

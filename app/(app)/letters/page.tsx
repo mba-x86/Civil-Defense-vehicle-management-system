@@ -1,28 +1,35 @@
 import Link from 'next/link';
 import { Badge } from '@/components/Badge';
 import { Icon } from '@/components/Icon';
-import { LETTER_META, daysSince, formatDate, plural, todayISO } from '@/lib/domain';
+import { DIRECTION_META, LETTER_META, daysSince, formatDate, plural, todayISO } from '@/lib/domain';
 import { getLetters } from '@/lib/queries';
 
 export const metadata = { title: 'الكتب والمراسلات' };
 
-const FILTERS = [{ k: '', l: 'الكل' }, { k: 'pending', l: 'بانتظار الرد' }, { k: 'replied', l: 'تم الرد' }] as const;
+const FILTERS = [
+  { k: '', l: 'الكل' }, { k: 'out', l: 'صادر' }, { k: 'in', l: 'وارد' }, { k: 'pending', l: 'بانتظار الرد' },
+] as const;
+const match = (k: string, l: { direction: string; status: string }) => (k === 'out' || k === 'in' ? l.direction === k : k === 'pending' ? l.status === 'pending' : true);
 
-export default async function LettersPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
-  const { status = '' } = await searchParams;
+export default async function LettersPage({ searchParams }: { searchParams: Promise<{ f?: string }> }) {
+  const { f = '' } = await searchParams;
   const all = await getLetters();
   const today = todayISO();
-  const count = (k: string) => (k ? all.filter(l => l.status === k).length : all.length);
-  const rows = FILTERS.some(f => f.k === status && f.k) ? all.filter(l => l.status === status) : all;
+  const filter = FILTERS.some(x => x.k === f) ? f : '';
+  const count = (k: string) => all.filter(l => match(k, l)).length;
+  const rows = all.filter(l => match(filter, l));
   return (
     <>
       <div className="ph">
         <div><h1>الكتب والمراسلات</h1><p className="sub">كتب الصيانة المرتبطة بالمركبات ومتابعة الرد عليها.</p></div>
-        <div className="acts"><Link className="btn btn-p" href="/letters/new"><Icon name="plus" />كتاب جديد</Link></div>
+        <div className="acts">
+          <Link className="btn btn-s" href="/letters/new?dir=in"><Icon name="plus" />كتاب وارد</Link>
+          <Link className="btn btn-p" href="/letters/new?dir=out"><Icon name="plus" />كتاب صادر</Link>
+        </div>
       </div>
       <nav className="vp-chips lt-f" aria-label="تصفية الكتب">
         {FILTERS.map(f => (
-          <Link key={f.k} href={f.k ? `/letters?status=${f.k}` : '/letters'} className={`vp-chip${status === f.k ? ' on' : ''}`} aria-current={status === f.k ? 'page' : undefined}>{f.l} <span>{count(f.k)}</span></Link>
+          <Link key={f.k} href={f.k ? `/letters?f=${f.k}` : '/letters'} className={`vp-chip${filter === f.k ? ' on' : ''}`} aria-current={filter === f.k ? 'page' : undefined}>{f.l} <span>{count(f.k)}</span></Link>
         ))}
       </nav>
       <section className="card" aria-label="قائمة الكتب">
@@ -35,7 +42,7 @@ export default async function LettersPage({ searchParams }: { searchParams: Prom
         ) : (
           <ul className="lt">
             {rows.map(l => {
-              const m = LETTER_META[l.status];
+              const m = l.direction === 'in' ? DIRECTION_META.in : LETTER_META[l.status];
               const wait = l.status === 'pending' ? daysSince(l.letter_date, today) : null;
               return (
                 <li key={l.id}>
@@ -43,7 +50,7 @@ export default async function LettersPage({ searchParams }: { searchParams: Prom
                     <span className="lt-v"><bdi className="vid">{l.vehicles?.code ?? '—'}</bdi><span className="xs">{l.vehicles?.stations?.name}</span></span>
                     <span className="lt-m">
                       <strong>{l.subject}</strong>
-                      <span className="xs">{l.number ? <>رقم <bdi dir="ltr">{l.number}</bdi> · </> : null}<bdi>{formatDate(l.letter_date)}</bdi>{l.recipient ? ` · ${l.recipient}` : ''}</span>
+                      <span className="xs"><b className={`dir dir-${l.direction}`}>{DIRECTION_META[l.direction].label}</b> · {l.number ? <>رقم <bdi dir="ltr">{l.number}</bdi> · </> : null}<bdi>{formatDate(l.letter_date)}</bdi>{l.recipient ? ` · ${l.recipient}` : ''}</span>
                     </span>
                     <span className="lt-s">
                       <Badge cls={m.badge}>{m.label}</Badge>
