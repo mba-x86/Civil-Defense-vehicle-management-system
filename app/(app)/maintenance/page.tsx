@@ -5,25 +5,27 @@ import { MaintenanceCard } from '@/components/maintenance/MaintenanceCard';
 import { reopenMaintenance } from '@/lib/actions';
 import { KIND_LABEL, formatDate, todayISO } from '@/lib/domain';
 import { getOpenOrders, getRecentFinished } from '@/lib/queries';
+import { getMe } from '@/lib/auth';
 
 export const metadata = { title: 'الصيانة الجارية' };
 
 export default async function MaintenancePage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const { error } = await searchParams;
-  const [open, finished] = await Promise.all([getOpenOrders(), getRecentFinished()]);
+  const [open, finished, me] = await Promise.all([getOpenOrders(), getRecentFinished(), getMe()]);
+  const admin = me?.role === 'admin';
   const today = todayISO();
   return (
     <>
       <div className="ph">
-        <div><h1>الصيانة الجارية</h1><p className="sub">{open.length} مركبة في الصيانة</p></div>
-        <div className="acts"><Link className="btn btn-p" href="/maintenance/new"><Icon name="plus" />إرسال مركبة للصيانة</Link></div>
+        <div><h1>الصيانة الجارية</h1><p className="sub">{open.length} مركبة في الصيانة{admin ? '' : ' · الإرسال للصيانة وإدارة الأوامر من صلاحية مدير النظام'}</p></div>
+        {admin && <div className="acts"><Link className="btn btn-p" href="/maintenance/new"><Icon name="plus" />إرسال مركبة للصيانة</Link></div>}
       </div>
       {error && <div role="alert" className="callout c-bad"><div><h3>{error}</h3></div></div>}
 
       {open.length === 0 ? (
-        <div className="card empty"><Icon name="wrench" size={28} /><strong>لا مركبات في الصيانة حالياً</strong><Link className="btn btn-p" href="/maintenance/new">إرسال مركبة للصيانة</Link></div>
+        <div className="card empty"><Icon name="wrench" size={28} /><strong>لا مركبات في الصيانة حالياً</strong>{admin && <Link className="btn btn-p" href="/maintenance/new">إرسال مركبة للصيانة</Link>}</div>
       ) : (
-        <div className="mc-list">{open.map(o => <MaintenanceCard key={o.id} o={o} today={today} />)}</div>
+        <div className="mc-list">{open.map(o => <MaintenanceCard key={o.id} o={o} today={today} manage={admin} />)}</div>
       )}
 
       {finished.length > 0 && (
@@ -37,7 +39,7 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
                   <span className="sub">{o.description}</span>
                   <span className="xs"><bdi>{formatDate(o.started_at)}</bdi> ← <bdi>{formatDate(o.finished_at)}</bdi></span>
                 </div>
-                <form action={reopenMaintenance}><input type="hidden" name="order_id" value={o.id} /><ConfirmButton className="btn btn-t" label="إعادة فتح" title="إعادة فتح أمر الصيانة؟" confirmText="ستعود المركبة إلى حالة «في الصيانة»." confirmLabel="إعادة فتح" /></form>
+                {admin && <form action={reopenMaintenance}><input type="hidden" name="order_id" value={o.id} /><ConfirmButton className="btn btn-t" label="إعادة فتح" title="إعادة فتح أمر الصيانة؟" confirmText="ستعود المركبة إلى حالة «في الصيانة»." confirmLabel="إعادة فتح" /></form>}
               </li>
             ))}
           </ul>

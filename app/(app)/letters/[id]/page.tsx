@@ -11,6 +11,7 @@ import { deleteLetter } from '@/lib/actions';
 import { SUPABASE_KEY, SUPABASE_URL } from '@/lib/env';
 import { KIND_META, LETTER_META, letterKind, daysSince, formatDate, plural, todayISO } from '@/lib/domain';
 import { getLetter, signedUrls } from '@/lib/queries';
+import { getMe } from '@/lib/auth';
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const l = await getLetter((await params).id);
@@ -19,7 +20,8 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 
 export default async function LetterPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string }> }) {
   const [{ id }, { error }] = await Promise.all([params, searchParams]);
-  const l = await getLetter(id);
+  const [l, me] = await Promise.all([getLetter(id), getMe()]);
+  const admin = me?.role === 'admin';
   if (!l) notFound();
   const today = todayISO();
   const urls = await signedUrls(l.letter_files.map(f => f.path));
@@ -43,7 +45,7 @@ export default async function LetterPage({ params, searchParams }: { params: Pro
           </p>
         </div>
         <div className="acts">
-          {(incoming || l.status === 'replied') && !order && <Link className="btn btn-p" href={`/maintenance/new?vehicle=${l.vehicle_id}&letter=${l.id}`}>إرسال المركبة للصيانة</Link>}
+          {admin && (incoming || l.status === 'replied') && !order && <Link className="btn btn-p" href={`/maintenance/new?vehicle=${l.vehicle_id}&letter=${l.id}`}>إرسال المركبة للصيانة</Link>}
           {l.parent && <Link className="btn btn-s" href={`/letters/${l.parent.id}`}>↩ الكتاب المردود عليه</Link>}
           {kind === 'out' && <Link className={`btn ${l.status === 'pending' ? 'btn-p' : 'btn-s'}`} href={`/letters/new?reply_to=${l.id}`}>إضافة كتاب رد</Link>}
           <Link className="btn btn-s" href={`/letters/${l.id}/edit`}>تعديل</Link>

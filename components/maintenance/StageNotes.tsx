@@ -38,19 +38,20 @@ export function StageNotesHistory({ notes }: { notes: StageNote[] }) {
 }
 
 /** Notes of the current stage with an add form, plus the notes written in the other stages. */
-export function StageNotes({ o }: { o: OrderRow }) {
+export function StageNotes({ o, readOnly }: { o: OrderRow; readOnly?: boolean }) {
   const all = o.maintenance_stage_notes ?? [];
   const cur = all.filter(n => n.stage === o.stage);
   const others = all.filter(n => n.stage !== o.stage);
   return (
     <section className="sn" aria-label={`ملاحظات مرحلة ${STAGES[o.stage - 1]}`}>
       <h3 className="mc-lbl">ملاحظات مرحلة «{STAGES[o.stage - 1]}»{cur.length > 0 && <span className="sn-c">{cur.length}</span>}</h3>
-      {cur.length > 0 && <Notes notes={cur} editable />}
-      <form action={addStageNote} className="sn-f">
+      {cur.length > 0 && <Notes notes={cur} editable={!readOnly} />}
+      {readOnly && cur.length === 0 && <p className="xs">لا ملاحظات لهذه المرحلة.</p>}
+      {!readOnly && <form action={addStageNote} className="sn-f">
         <input type="hidden" name="order_id" value={o.id} />
         <textarea name="note" className="in" rows={2} maxLength={1000} required placeholder="أضف ملاحظة لهذه المرحلة…" aria-label={`ملاحظة جديدة لمرحلة ${STAGES[o.stage - 1]}`} />
         <button type="submit" className="btn btn-s">إضافة ملاحظة</button>
-      </form>
+      </form>}
       {others.length > 0 && (
         <details className="mp-more sn-o">
           <summary>ملاحظات المراحل الأخرى ({others.length})</summary>

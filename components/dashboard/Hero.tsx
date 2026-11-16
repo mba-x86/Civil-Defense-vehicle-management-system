@@ -7,7 +7,7 @@ type Status = 'ready' | 'maintenance' | 'out_of_service';
 export type BoardVehicle = { status: Status; running: boolean };
 
 type Props = {
-  today: string; unit?: string | null; vehicles: BoardVehicle[];
+  today: string; unit?: string | null; canSend?: boolean; vehicles: BoardVehicle[];
   pendingLetters: number; outgoingLetters: number; oldestWait: number | null; lateOrders: number;
 };
 
@@ -40,7 +40,7 @@ function Gauge({ pct }: { pct: number }) {
   );
 }
 
-export function Hero({ today, unit, vehicles, pendingLetters, outgoingLetters, oldestWait, lateOrders }: Props) {
+export function Hero({ today, unit, canSend = true, vehicles, pendingLetters, outgoingLetters, oldestWait, lateOrders }: Props) {
   const total = vehicles.length;
   const ready = vehicles.filter(v => v.status === 'ready').length;
   const maint = vehicles.filter(v => v.status === 'maintenance').length;
@@ -75,7 +75,7 @@ export function Hero({ today, unit, vehicles, pendingLetters, outgoingLetters, o
         <div className="cmd-acts">
           <Link className="btn btn-s btn-sm" href="/vehicles/new"><Icon name="plus" size={16} />مركبة</Link>
           <Link className="btn btn-s btn-sm" href="/letters/new"><Icon name="mail" size={16} />كتاب</Link>
-          <Link className="btn btn-p btn-sm" href="/maintenance/new"><Icon name="wrench" size={16} />إرسال للصيانة</Link>
+          {canSend && <Link className="btn btn-p btn-sm" href="/maintenance/new"><Icon name="wrench" size={16} />إرسال للصيانة</Link>}
         </div>
       </header>
 

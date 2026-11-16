@@ -36,7 +36,7 @@ export default async function Dashboard() {
 
   return (
     <>
-      <Hero today={formatDate(today)} unit={unit}
+      <Hero today={formatDate(today)} unit={unit} canSend={me?.role === 'admin'}
         vehicles={fleet.map(v => ({ status: v.status, running: v.is_running }))}
         pendingLetters={pending.length} outgoingLetters={letters.filter(l => l.direction === 'out').length}
         oldestWait={pending.length ? daysSince(pending[0].letter_date, today) : null} lateOrders={late} />

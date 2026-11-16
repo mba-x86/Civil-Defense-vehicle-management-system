@@ -4,6 +4,7 @@ import { FormSection } from '@/components/FormSection';
 import { SendFields } from '@/components/letters/SendFields';
 import type { PickVehicle } from '@/components/VehiclePicker';
 import { startMaintenance } from '@/lib/actions';
+import { requireAdmin } from '@/lib/auth';
 import { KIND_LABEL, PRIORITY_LABEL } from '@/lib/domain';
 import { getFleet, getUnlinkedLetters, getWorkshops } from '@/lib/queries';
 import { WorkshopFields } from '@/components/maintenance/WorkshopFields';
@@ -11,6 +12,7 @@ import { WorkshopFields } from '@/components/maintenance/WorkshopFields';
 export const metadata = { title: 'إرسال مركبة للصيانة' };
 
 export default async function SendToMaintenance({ searchParams }: { searchParams: Promise<{ vehicle?: string; letter?: string }> }) {
+  await requireAdmin();
   const { vehicle, letter } = await searchParams;
   const [fleet, letters, workshops] = await Promise.all([getFleet(), getUnlinkedLetters(), getWorkshops()]);
   const eligible = fleet.filter(v => v.status !== 'maintenance');

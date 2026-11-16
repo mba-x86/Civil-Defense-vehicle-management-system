@@ -25,7 +25,7 @@ function dbMessage(error: { code?: string; message: string }): string {
         : 'الاسم أو الرقم مستخدم من قبل';
     case '23503': return 'لا يمكن الحذف: السجل مرتبط بمركبات';
     case 'P0002': return 'السجل غير موجود أو تغيّرت حالته، حدّث الصفحة وأعد المحاولة';
-    case '42501': return 'لا تملك صلاحية على هذا السجل';
+    case '42501': return error.message.includes('maintenance_admin_only') ? 'حالة الصيانة تُدار من مدير النظام' : 'لا تملك صلاحية على هذا السجل';
     default: return 'تعذّر حفظ التغييرات، أعد المحاولة';
   }
 }
@@ -118,8 +118,12 @@ export async function deleteVehicle(fd: FormData): Promise<void> {
   redirect('/vehicles');
 }
 
+const MAINT_ADMIN = 'إرسال المركبات للصيانة وإدارة أوامرها من صلاحية مدير النظام';
+const isAdmin = async () => (await getMe())?.role === 'admin';
+
 export async function startMaintenance(_: FormState, fd: FormData): Promise<FormState> {
   const values = raw(fd);
+  if (!(await isAdmin())) return { error: MAINT_ADMIN, values };
   const parsed = sendSchema.safeParse(values);
   if (!parsed.success) return { fieldErrors: fieldErrors(parsed.error), values };
   const d = parsed.data;
@@ -152,6 +156,7 @@ export async function startMaintenance(_: FormState, fd: FormData): Promise<Form
 }
 
 async function run(rpc: 'set_maintenance_stage' | 'finish_maintenance' | 'reopen_maintenance' | 'set_maintenance_running', args: Record<string, unknown>) {
+  if (!(await isAdmin())) redirect(`/maintenance?error=${encodeURIComponent(MAINT_ADMIN)}`);
   const supabase = await createClient();
   const { error } = await supabase.rpc(rpc, args as never);
   revalidatePath('/', 'layout');
@@ -293,6 +298,7 @@ export async function deleteLetter(fd: FormData): Promise<void> {
 
 /** Adds a note to the order's current stage (notes stay with the stage they were written in). */
 export async function addStageNote(fd: FormData): Promise<void> {
+  if (!(await isAdmin())) return;
   const id = String(fd.get('order_id') ?? '');
   const note = String(fd.get('note') ?? '').trim().slice(0, 1000);
   if (!UUID_RE.test(id) || !note) return;
@@ -304,6 +310,7 @@ export async function addStageNote(fd: FormData): Promise<void> {
 }
 
 export async function deleteStageNote(fd: FormData): Promise<void> {
+  if (!(await isAdmin())) return;
   const id = String(fd.get('note_id') ?? '');
   if (!UUID_RE.test(id)) return;
   const supabase = await createClient();

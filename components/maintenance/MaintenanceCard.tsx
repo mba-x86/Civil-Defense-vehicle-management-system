@@ -10,7 +10,8 @@ import { daysInWorkshop, daysUntil, formatDate, plural } from '@/lib/domain';
 import type { OrderRow } from '@/lib/types';
 
 /** Open work order: identity → progress + description → details → actions. */
-export function MaintenanceCard({ o, today }: { o: OrderRow; today: string }) {
+/** `manage`: system admin controls; unit managers see the order read-only. */
+export function MaintenanceCard({ o, today, manage = true }: { o: OrderRow; today: string; manage?: boolean }) {
   const due = o.expected_date ? daysUntil(o.expected_date, today) : null;
   const late = due !== null && due < 0;
   const v = o.vehicles;
@@ -41,7 +42,7 @@ export function MaintenanceCard({ o, today }: { o: OrderRow; today: string }) {
             <h3 className="mc-lbl">وصف العطل / العمل المطلوب</h3>
             <ClampText text={o.description} />
           </section>
-          <StageNotes o={o} />
+          <StageNotes o={o} readOnly={!manage} />
         </div>
         <dl className="dfs mc-details">
           <DetailField label="تاريخ البلاغ" sub={`منذ ${plural(daysInWorkshop(o.started_at))} في الورشة`}><bdi>{formatDate(o.started_at)}</bdi></DetailField>
@@ -56,7 +57,7 @@ export function MaintenanceCard({ o, today }: { o: OrderRow; today: string }) {
         </dl>
       </div>
 
-      <MaintenanceActions o={o} />
+      {manage && <MaintenanceActions o={o} />}
     </article>
   );
 }

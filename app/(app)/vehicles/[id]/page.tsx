@@ -11,6 +11,7 @@ import { KindBadge, PriorityBadge } from '@/components/StatusBadges';
 import { deleteVehicle } from '@/lib/actions';
 import { runMeta, KIND_META, LETTER_META, letterKind, LEVEL_BADGE, STAGES, statusMeta, docLevel, docNote, formatDate, todayISO } from '@/lib/domain';
 import { getVehicle, getVehicleLetters, getVehicleOrders } from '@/lib/queries';
+import { getMe } from '@/lib/auth';
 
 export const metadata = { title: 'تفاصيل المركبة' };
 
@@ -19,7 +20,7 @@ export default async function VehicleDetails({ params, searchParams }: { params:
   const { error } = await searchParams;
   const v = await getVehicle(id);
   if (!v) notFound();
-  const [orders, letters] = await Promise.all([getVehicleOrders(id), getVehicleLetters(id)]);
+  const [orders, letters, me] = await Promise.all([getVehicleOrders(id), getVehicleLetters(id), getMe()]);
   const today = todayISO();
   const byId = new Map(letters.map(l => [l.id, l]));
   const st = statusMeta(v.status, v.is_running);
@@ -44,7 +45,7 @@ export default async function VehicleDetails({ params, searchParams }: { params:
         <div className="acts">
           {v.status === 'maintenance'
             ? <Link className="btn btn-s" href="/maintenance">متابعة الصيانة</Link>
-            : <Link className="btn btn-p" href={`/maintenance/new?vehicle=${v.id}`}>إرسال للصيانة</Link>}
+            : me?.role === 'admin' && <Link className="btn btn-p" href={`/maintenance/new?vehicle=${v.id}`}>إرسال للصيانة</Link>}
           <Link className="btn btn-s" href={`/vehicles/${v.id}/edit`}>تعديل</Link>
           <form action={deleteVehicle}><input type="hidden" name="id" value={v.id} /><ConfirmButton label="حذف" danger title={`حذف المركبة ${v.code}؟`} confirmText="سيُحذف سجل المركبة وكل سجل صيانتها نهائياً، ولا يمكن التراجع." confirmLabel="حذف نهائي" /></form>
         </div>
