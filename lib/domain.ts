@@ -9,6 +9,17 @@ export const STATUS_META: Record<VehicleStatus, { label: string; badge: string }
   out_of_service: { label: 'خارج الخدمة', badge: 'b-bad' },
 };
 
+export function statusMeta(status: VehicleStatus, running = false): { label: string; badge: string } {
+  return status === 'maintenance' && running ? { label: 'في الصيانة · تعمل', badge: 'b-warn' } : STATUS_META[status];
+}
+
+export const LETTER_META = { pending: { label: 'بانتظار الرد', badge: 'b-warn' }, replied: { label: 'تم الرد', badge: 'b-ok' } } as const;
+
+/** Whole days since a plain date (never negative). */
+export function daysSince(iso: string, today: string): number {
+  return Math.max(0, -daysUntil(iso, today));
+}
+
 export const KIND_LABEL = { periodic: 'صيانة دورية', corrective: 'إصلاح عطل', emergency: 'طارئة' } as const;
 export const PRIORITY_LABEL = { normal: 'عادية', high: 'مرتفعة', urgent: 'عاجلة' } as const;
 

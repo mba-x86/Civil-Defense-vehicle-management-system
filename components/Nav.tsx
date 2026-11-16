@@ -14,6 +14,13 @@ const GROUPS: { title: string; items: { href: string; label: string; icon: IconN
     ],
   },
   {
+    title: 'الكتب والمراسلات',
+    items: [
+      { href: '/letters', label: 'الكتب', icon: 'mail' },
+      { href: '/letters/new', label: 'كتاب جديد', icon: 'plus' },
+    ],
+  },
+  {
     title: 'الصيانة',
     items: [
       { href: '/maintenance', label: 'الصيانة الجارية', icon: 'wrench' },

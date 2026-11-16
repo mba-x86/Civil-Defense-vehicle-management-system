@@ -72,3 +72,28 @@ describe('groupAlerts', () => {
     expect(g[0].items[0].short).toBe('الترخيص: منتهٍ');
   });
 });
+
+import { daysSince, statusMeta } from '@/lib/domain';
+import { parseFiles } from '@/lib/schemas';
+
+describe('letters', () => {
+  const id = '11111111-1111-4111-8111-111111111111';
+  const f = (path: string) => JSON.stringify([{ path, name: 'كتاب.pdf', size: 1000, mime: 'application/pdf' }]);
+  it('accepts files under the letter folder only', () => {
+    expect(parseFiles(f(`${id}/a.pdf`), id)).toHaveLength(1);
+    expect(parseFiles(f('22222222-2222-4222-8222-222222222222/a.pdf'), id)).toBeNull();
+    expect(parseFiles(f(`${id}/../x.pdf`), id)).toBeNull();
+    expect(parseFiles('nope', id)).toBeNull();
+    expect(parseFiles(undefined, id)).toEqual([]);
+  });
+  it('rejects unsupported mime and oversize', () => {
+    expect(parseFiles(JSON.stringify([{ path: `${id}/a.exe`, name: 'a', size: 1, mime: 'application/x-msdownload' }]), id)).toBeNull();
+    expect(parseFiles(JSON.stringify([{ path: `${id}/a.pdf`, name: 'a', size: 11 * 1024 * 1024, mime: 'application/pdf' }]), id)).toBeNull();
+  });
+  it('daysSince and running status', () => {
+    expect(daysSince('2026-11-10', '2026-11-16')).toBe(6);
+    expect(daysSince('2026-11-20', '2026-11-16')).toBe(0);
+    expect(statusMeta('maintenance', true).label).toBe('في الصيانة · تعمل');
+    expect(statusMeta('maintenance', false).label).toBe('في الصيانة');
+  });
+});

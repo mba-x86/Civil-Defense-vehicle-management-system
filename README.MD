@@ -26,3 +26,10 @@ update auth.users set raw_app_meta_data = raw_app_meta_data || '{"role":"admin"}
 
 ## Deploy (Vercel)
 Import the repo and deploy. The production Supabase URL and publishable key live in `lib/env.ts` (public values); set `SUPABASE_URL` / `SUPABASE_PUBLISHABLE_KEY` only to point at another project.
+
+## الكتب والمراسلات
+- كتاب مرتبط بمركبة (رقم، تاريخ، جهة، موضوع) مع صور/PDF في bucket خاص `letters` (حد 10MB للملف). الرفع مباشر من المتصفح بروابط موقّعة، والعرض بروابط موقّعة لساعة.
+- حالة الكتاب: بانتظار الرد ← تم الرد، ثم «إرسال للصيانة» يربط أمر الصيانة بالكتاب.
+- أمر الصيانة يحمل `running`: المركبة تعمل مع عطل جزئي أو متوقفة.
+- `/api/keepalive` + Vercel cron يومي (vercel.json) يمنع إيقاف مشروع Supabase المجاني بعد أسبوع بلا نشاط.
+- Migration: `supabase/migrations/0003_letters.sql` (مطبّقة على الإنتاج).

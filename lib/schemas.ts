@@ -37,6 +37,8 @@ export const sendSchema = z.object({
   description: reqText('وصف العطل أو العمل', 3, 1000),
   workshop: text(120),
   expected_date: date,
+  running: z.enum(['yes', 'no']).default('no'),
+  letter_id: z.union([z.literal('').transform(() => null), z.uuid()]).default(null),
 });
 
 export const finishSchema = z.object({ order_id: z.uuid(), next_service: date });
@@ -50,3 +52,38 @@ export function fieldErrors(err: z.ZodError): Record<string, string> {
   }
   return out;
 }
+
+const fileMeta = z.object({
+  path: z.string().min(10).max(200),
+  name: z.string().trim().min(1).max(200),
+  size: z.number().int().min(0).max(10 * 1024 * 1024),
+  mime: z.enum(['application/pdf', 'image/jpeg', 'image/png', 'image/webp']),
+});
+export const ALLOWED_MIME = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'] as const;
+export const MAX_FILE = 10 * 1024 * 1024;
+export const MAX_FILES = 10;
+
+/** Hidden `files` input: JSON list produced by the uploader, paths must live under the letter's folder. */
+export function parseFiles(json: string | undefined, letterId: string) {
+  if (!json) return [];
+  let data: unknown;
+  try { data = JSON.parse(json); } catch { return null; }
+  const r = z.array(fileMeta).max(MAX_FILES).safeParse(data);
+  if (!r.success || r.data.some(f => !f.path.startsWith(`${letterId}/`) || f.path.includes('..'))) return null;
+  return r.data;
+}
+
+export const letterSchema = z.object({
+  vehicle_id: z.uuid('اختر المركبة'),
+  number: text(60),
+  subject: reqText('موضوع الكتاب', 3, 200),
+  recipient: text(120),
+  letter_date: z.iso.date('تاريخ الكتاب مطلوب'),
+  notes: text(1000),
+});
+
+export const replySchema = z.object({
+  reply_date: z.iso.date('تاريخ الرد مطلوب'),
+  reply_number: text(60),
+  reply_note: text(1000),
+});

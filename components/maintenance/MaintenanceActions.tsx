@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { ConfirmButton } from '@/components/ConfirmButton';
 import { DateInput } from '@/components/DateInput';
 import { Icon } from '@/components/Icon';
-import { finishMaintenance, setStage } from '@/lib/actions';
+import { finishMaintenance, setRunning, setStage } from '@/lib/actions';
 import { STAGES } from '@/lib/domain';
 import type { OrderRow } from '@/lib/types';
 
@@ -33,6 +33,10 @@ export function MaintenanceActions({ o }: { o: OrderRow }) {
           <button className="btn btn-s" type="submit" disabled={o.stage === 1}>المرحلة السابقة</button>
         </form>
       </div>
+      <form action={setRunning}>
+        <input type="hidden" name="order_id" value={o.id} /><input type="hidden" name="running" value={o.running ? 'no' : 'yes'} />
+        <button className="btn btn-s" type="submit">{o.running ? 'تسجيلها متوقفة' : 'تسجيلها تعمل'}</button>
+      </form>
       <Link className="btn btn-t mc-nav" href={`/vehicles/${o.vehicle_id}`}>ملف المركبة</Link>
     </div>
   );

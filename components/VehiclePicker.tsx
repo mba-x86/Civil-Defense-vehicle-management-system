@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useFieldState } from '@/components/FormShell';
 import { Icon } from '@/components/Icon';
 import { toAsciiDigits } from '@/lib/schemas';
@@ -13,9 +13,10 @@ const norm = (s: string) => toAsciiDigits(s.toLowerCase())
 const short = (station: string) => station.replace(/^مركز\s+/, '');
 
 /** Searchable, station-filtered single vehicle choice. Submits `name` as a hidden input. */
-export function VehiclePicker({ name, vehicles, initial, busy }: { name: string; vehicles: PickVehicle[]; initial?: string; busy: number }) {
+export function VehiclePicker({ name, vehicles, initial, busy, onChange }: { name: string; vehicles: PickVehicle[]; initial?: string; busy: number; onChange?: (id: string) => void }) {
   const field = useFieldState(name);
   const [selected, setSelected] = useState<string>(field.value ?? (vehicles.some(v => v.id === initial) ? initial! : ''));
+  useEffect(() => { onChange?.(selected); }, [selected, onChange]);
   const [q, setQ] = useState('');
   const [station, setStation] = useState('');
 

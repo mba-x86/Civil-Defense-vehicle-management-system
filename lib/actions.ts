@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
-import { fieldErrors, finishSchema, refSchemas, sendSchema, vehicleSchema } from '@/lib/schemas';
+import { ALLOWED_MIME, MAX_FILE, MAX_FILES, fieldErrors, finishSchema, letterSchema, parseFiles, refSchemas, replySchema, sendSchema, vehicleSchema } from '@/lib/schemas';
 import type { FormState } from '@/lib/types';
 
 const REF_PATH = { vehicle_types: '/types', stations: '/stations' } as const;
@@ -114,13 +114,14 @@ export async function startMaintenance(_: FormState, fd: FormData): Promise<Form
   const { error } = await supabase.rpc('start_maintenance', {
     p_vehicle: d.vehicle_id, p_kind: d.kind, p_priority: d.priority,
     p_description: d.description, p_workshop: d.workshop, p_expected: d.expected_date,
+    p_running: d.running === 'yes', p_letter: d.letter_id,
   });
   if (error) return { error: dbMessage(error), values };
   revalidatePath('/', 'layout');
   redirect('/maintenance');
 }
 
-async function run(rpc: 'set_maintenance_stage' | 'finish_maintenance' | 'reopen_maintenance', args: Record<string, unknown>) {
+async function run(rpc: 'set_maintenance_stage' | 'finish_maintenance' | 'reopen_maintenance' | 'set_maintenance_running', args: Record<string, unknown>) {
   const supabase = await createClient();
   const { error } = await supabase.rpc(rpc, args as never);
   revalidatePath('/', 'layout');
@@ -143,4 +144,129 @@ export async function finishMaintenance(fd: FormData): Promise<void> {
 
 export async function reopenMaintenance(fd: FormData): Promise<void> {
   await run('reopen_maintenance', { p_order: String(fd.get('order_id') ?? '') });
+}
+
+export async function setRunning(fd: FormData): Promise<void> {
+  await run('set_maintenance_running', { p_order: String(fd.get('order_id') ?? ''), p_running: fd.get('running') === 'yes' });
+}
+
+// ───────── Letters ─────────
+
+const EXT: Record<string, string> = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Issues one-time signed upload tokens so the browser uploads straight to Storage (Vercel caps request bodies at 4.5 MB). */
+export async function signUploads(letterId: string, files: { name: string; type: string; size: number }[]):
+  Promise<{ items: { path: string; token: string }[] } | { error: string }> {
+  if (!UUID_RE.test(letterId) || files.length === 0 || files.length > MAX_FILES) return { error: 'طلب غير صالح' };
+  for (const f of files) {
+    if (!(ALLOWED_MIME as readonly string[]).includes(f.type)) return { error: `«${f.name}»: النوع غير مدعوم (PDF أو صورة فقط)` };
+    if (f.size > MAX_FILE) return { error: `«${f.name}»: الحجم أكبر من 10 ميغابايت` };
+  }
+  const supabase = await createClient();
+  const items: { path: string; token: string }[] = [];
+  for (const f of files) {
+    const path = `${letterId}/${crypto.randomUUID()}.${EXT[f.type]}`;
+    const { data, error } = await supabase.storage.from('letters').createSignedUploadUrl(path);
+    if (error || !data) return { error: 'تعذّر تجهيز رفع الملف، أعد المحاولة' };
+    items.push({ path, token: data.token });
+  }
+  return { items };
+}
+
+async function insertFiles(letterId: string, kind: 'letter' | 'reply', files: NonNullable<ReturnType<typeof parseFiles>>) {
+  if (files.length === 0) return null;
+  const supabase = await createClient();
+  const { error } = await supabase.from('letter_files').insert(files.map(f => ({ letter_id: letterId, kind, ...f })));
+  return error;
+}
+
+const BUSY = 'انتظر حتى يكتمل رفع الملفات ثم أعد المحاولة';
+
+export async function saveLetter(_: FormState, fd: FormData): Promise<FormState> {
+  const values = raw(fd);
+  const id = values.id ?? '';
+  if (!UUID_RE.test(id)) return { error: 'طلب غير صالح', values };
+  if (values.uploading === '1') return { error: BUSY, values };
+  const parsed = letterSchema.safeParse(values);
+  if (!parsed.success) return { fieldErrors: fieldErrors(parsed.error), values };
+  const files = parseFiles(values.files, id);
+  if (files === null) return { error: 'تعذّر قراءة الملفات المرفوعة، أعد رفعها', values };
+  const supabase = await createClient();
+  const { data: existing } = await supabase.from('letters').select('id').eq('id', id).maybeSingle();
+  const { error } = existing
+    ? await supabase.from('letters').update(parsed.data).eq('id', id)
+    : await supabase.from('letters').insert({ id, ...parsed.data });
+  if (error) return { error: dbMessage(error), values };
+  const fileErr = await insertFiles(id, 'letter', files);
+  if (fileErr) return { error: 'حُفظ الكتاب لكن تعذّر ربط الملفات، أضفها من صفحة الكتاب', values };
+  revalidatePath('/', 'layout');
+  redirect(`/letters/${id}`);
+}
+
+export async function markReplied(_: FormState, fd: FormData): Promise<FormState> {
+  const values = raw(fd);
+  const id = values.id ?? '';
+  if (!UUID_RE.test(id)) return { error: 'طلب غير صالح', values };
+  if (values.uploading === '1') return { error: BUSY, values };
+  const parsed = replySchema.safeParse(values);
+  if (!parsed.success) return { fieldErrors: fieldErrors(parsed.error), values };
+  const files = parseFiles(values.files, id);
+  if (files === null) return { error: 'تعذّر قراءة الملفات المرفوعة، أعد رفعها', values };
+  const supabase = await createClient();
+  const { data, error } = await supabase.from('letters').update({ status: 'replied', ...parsed.data }).eq('id', id).select('id');
+  if (error) return { error: dbMessage(error), values };
+  if (!data?.length) return { error: dbMessage({ code: 'P0002', message: '' }), values };
+  const fileErr = await insertFiles(id, 'reply', files);
+  if (fileErr) return { error: 'سُجّل الرد لكن تعذّر ربط الملفات، أضفها من «إضافة ملفات»', values };
+  revalidatePath('/', 'layout');
+  redirect(`/letters/${id}`);
+}
+
+export async function reopenLetter(fd: FormData): Promise<void> {
+  const id = String(fd.get('id') ?? '');
+  const supabase = await createClient();
+  const { error } = await supabase.from('letters')
+    .update({ status: 'pending', reply_date: null, reply_number: null, reply_note: null }).eq('id', id);
+  if (error) redirect(`/letters/${id}?error=${encodeURIComponent(dbMessage(error))}`);
+  revalidatePath('/', 'layout');
+  redirect(`/letters/${id}`);
+}
+
+export async function addLetterFiles(_: FormState, fd: FormData): Promise<FormState> {
+  const values = raw(fd);
+  const id = values.id ?? '';
+  const kind = values.kind === 'reply' ? 'reply' : 'letter';
+  if (!UUID_RE.test(id)) return { error: 'طلب غير صالح' };
+  if (values.uploading === '1') return { error: BUSY };
+  const files = parseFiles(values.files, id);
+  if (files === null || files.length === 0) return { error: files === null ? 'تعذّر قراءة الملفات المرفوعة، أعد رفعها' : 'اختر ملفاً أولاً' };
+  const err = await insertFiles(id, kind, files);
+  if (err) return { error: 'تعذّر ربط الملفات، أعد المحاولة' };
+  revalidatePath(`/letters/${id}`);
+  return { done: true };
+}
+
+export async function deleteLetterFile(fd: FormData): Promise<void> {
+  const fileId = String(fd.get('file_id') ?? '');
+  const letterId = String(fd.get('letter_id') ?? '');
+  const supabase = await createClient();
+  const { data: f } = await supabase.from('letter_files').select('path').eq('id', fileId).eq('letter_id', letterId).maybeSingle();
+  if (f) {
+    await supabase.storage.from('letters').remove([f.path]);
+    await supabase.from('letter_files').delete().eq('id', fileId);
+  }
+  revalidatePath(`/letters/${letterId}`);
+  redirect(`/letters/${letterId}`);
+}
+
+export async function deleteLetter(fd: FormData): Promise<void> {
+  const id = String(fd.get('id') ?? '');
+  const supabase = await createClient();
+  const { data: files } = await supabase.from('letter_files').select('path').eq('letter_id', id);
+  const { error } = await supabase.from('letters').delete().eq('id', id);
+  if (error) redirect(`/letters/${id}?error=${encodeURIComponent(dbMessage(error))}`);
+  if (files?.length) await supabase.storage.from('letters').remove(files.map(f => f.path));
+  revalidatePath('/', 'layout');
+  redirect('/letters');
 }

@@ -28,6 +28,7 @@ export function MaintenanceCard({ o, today }: { o: OrderRow; today: string }) {
         <div className="mc-badges">
           <KindBadge k={o.kind} />
           <PriorityBadge p={o.priority} />
+          <Badge cls={o.running ? 'b-ok' : 'b-neu'}>{o.running ? 'المركبة تعمل' : 'المركبة متوقفة'}</Badge>
           {late && <Badge cls="b-bad" icon="clock">متأخرة</Badge>}
         </div>
       </header>
@@ -47,6 +48,7 @@ export function MaintenanceCard({ o, today }: { o: OrderRow; today: string }) {
             {o.expected_date && <bdi>{formatDate(o.expected_date)}</bdi>}
           </DetailField>
           <DetailField label="الورشة">{o.workshop}</DetailField>
+          {o.letter_id && <DetailField label="الكتاب المرتبط"><Link href={`/letters/${o.letter_id}`}>{o.letters?.number ? <>رقم <bdi dir="ltr">{o.letters.number}</bdi></> : o.letters?.subject}</Link></DetailField>}
         </dl>
       </div>
 

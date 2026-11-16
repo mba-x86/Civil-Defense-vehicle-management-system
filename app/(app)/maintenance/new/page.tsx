@@ -1,16 +1,17 @@
 import Link from 'next/link';
 import { Field, FormShell } from '@/components/FormShell';
 import { FormSection } from '@/components/FormSection';
-import { VehiclePicker, type PickVehicle } from '@/components/VehiclePicker';
+import { SendFields } from '@/components/letters/SendFields';
+import type { PickVehicle } from '@/components/VehiclePicker';
 import { startMaintenance } from '@/lib/actions';
 import { KIND_LABEL, PRIORITY_LABEL } from '@/lib/domain';
-import { getFleet } from '@/lib/queries';
+import { getFleet, getUnlinkedLetters } from '@/lib/queries';
 
 export const metadata = { title: 'إرسال مركبة للصيانة' };
 
-export default async function SendToMaintenance({ searchParams }: { searchParams: Promise<{ vehicle?: string }> }) {
-  const { vehicle } = await searchParams;
-  const fleet = await getFleet();
+export default async function SendToMaintenance({ searchParams }: { searchParams: Promise<{ vehicle?: string; letter?: string }> }) {
+  const { vehicle, letter } = await searchParams;
+  const [fleet, letters] = await Promise.all([getFleet(), getUnlinkedLetters()]);
   const eligible = fleet.filter(v => v.status !== 'maintenance');
   const picks: PickVehicle[] = eligible.map(v => ({
     id: v.id, code: v.code, plate: v.plate, type: v.vehicle_types?.name ?? '', station: v.stations?.name ?? '',
@@ -27,13 +28,14 @@ export default async function SendToMaintenance({ searchParams }: { searchParams
           <FormShell action={startMaintenance} submitLabel="إرسال للصيانة" cancelHref="/maintenance" framed
             note="عند الإرسال تتحول حالة المركبة إلى «في الصيانة» وتظهر في لوحة التحكم.">
             <FormSection n={1} title="معلومات المركبة" hint="ابحث أو صفِّ حسب المركز ثم اختر المركبة.">
-              <VehiclePicker name="vehicle_id" vehicles={picks} initial={vehicle} busy={fleet.length - eligible.length} />
+              <SendFields vehicles={picks} letters={letters} initialVehicle={vehicle} initialLetter={letter} busy={fleet.length - eligible.length} />
             </FormSection>
             <FormSection n={2} title="بيانات الصيانة">
               <div className="grid-2">
                 <Field name="kind" label="نوع الصيانة" required initial="corrective" options={opts(KIND_LABEL)} />
                 <Field name="priority" label="الأولوية" required initial="normal" options={opts(PRIORITY_LABEL)} />
               </div>
+              <Field name="running" label="حالة المركبة أثناء الصيانة" required initial="no" hint="اختر «تعمل» إذا كان العطل جزئياً (مثل إنارة) والمركبة ما زالت في الخدمة." options={[{ value: 'no', label: 'متوقفة عن العمل' }, { value: 'yes', label: 'تعمل (عطل جزئي)' }]} />
               <Field name="description" label="وصف العطل أو العمل المطلوب" required rows={4} placeholder="مثال: تسرّب زيت من علبة التروس، صوت غير طبيعي عند التبديل." />
             </FormSection>
             <FormSection n={3} title="الورشة والموعد" hint="اختياري، ويمكن تعديله لاحقاً.">

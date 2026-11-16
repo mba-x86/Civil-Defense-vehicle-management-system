@@ -1,9 +1,10 @@
 import { cache } from 'react';
 import { createClient } from '@/lib/supabase/server';
-import type { OrderRow, Station, VehicleRow, VehicleType } from '@/lib/types';
+import type { LetterDetail, LetterRow, OrderRow, Station, VehicleRow, VehicleType } from '@/lib/types';
 
 const VEHICLE_SELECT = '*, vehicle_types(name), stations(name)';
-const ORDER_SELECT = '*, vehicles(code, plate, vehicle_types(name), stations(name))';
+const ORDER_SELECT = '*, vehicles(code, plate, vehicle_types(name), stations(name)), letters(number, subject)';
+const LETTER_SELECT = '*, vehicles(code, plate, vehicle_types(name), stations(name))';
 
 function check<T>(res: { data: T | null; error: { message: string } | null }, what: string): T {
   if (res.error) throw new Error(`${what}: ${res.error.message}`);
@@ -52,4 +53,42 @@ export async function getVehicle(id: string): Promise<VehicleRow | null> {
 export async function getVehicleOrders(vehicleId: string): Promise<OrderRow[]> {
   const s = await createClient();
   return check(await s.from('maintenance_orders').select(ORDER_SELECT).eq('vehicle_id', vehicleId).order('started_at', { ascending: false }), 'vehicle orders') as OrderRow[];
+}
+
+/** All letters, newest first (deduplicated per request: dashboard + list share it). */
+export const getLetters = cache(async (): Promise<LetterRow[]> => {
+  const s = await createClient();
+  return check(await s.from('letters').select(LETTER_SELECT).order('letter_date', { ascending: false }).order('created_at', { ascending: false }), 'letters') as LetterRow[];
+});
+
+export async function getVehicleLetters(vehicleId: string): Promise<LetterRow[]> {
+  const s = await createClient();
+  return check(await s.from('letters').select(LETTER_SELECT).eq('vehicle_id', vehicleId).order('letter_date', { ascending: false }), 'vehicle letters') as LetterRow[];
+}
+
+export async function getLetter(id: string): Promise<LetterDetail | null> {
+  if (!UUID.test(id)) return null;
+  const s = await createClient();
+  const { data, error } = await s.from('letters').select(`${LETTER_SELECT}, letter_files(*), maintenance_orders(id, finished_at)`).eq('id', id).maybeSingle();
+  if (error) throw new Error(`letter: ${error.message}`);
+  return data as LetterDetail | null;
+}
+
+export type SendLetter = { id: string; vehicle_id: string; number: string | null; subject: string; status: 'pending' | 'replied'; letter_date: string };
+/** Letters not yet attached to a maintenance order, for the send-to-maintenance form. */
+export async function getUnlinkedLetters(): Promise<SendLetter[]> {
+  const s = await createClient();
+  const rows = check(await s.from('letters').select('id, vehicle_id, number, subject, status, letter_date, maintenance_orders(id)').order('letter_date', { ascending: false }), 'unlinked letters') as (SendLetter & { maintenance_orders: unknown[] })[];
+  return rows.filter(r => r.maintenance_orders.length === 0).map(({ maintenance_orders: _, ...r }) => r);
+}
+
+/** One-hour signed URLs for private files, keyed by storage path. */
+export async function signedUrls(paths: string[]): Promise<Record<string, string>> {
+  if (paths.length === 0) return {};
+  const s = await createClient();
+  const { data, error } = await s.storage.from('letters').createSignedUrls(paths, 3600);
+  if (error) throw new Error(`signed urls: ${error.message}`);
+  const out: Record<string, string> = {};
+  for (const d of data) if (d.path && d.signedUrl) out[d.path] = d.signedUrl;
+  return out;
 }

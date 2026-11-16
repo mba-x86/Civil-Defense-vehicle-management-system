@@ -7,8 +7,8 @@ import { ConfirmButton } from '@/components/ConfirmButton';
 import { DetailField } from '@/components/DetailField';
 import { KindBadge, PriorityBadge } from '@/components/StatusBadges';
 import { deleteVehicle } from '@/lib/actions';
-import { LEVEL_BADGE, STAGES, STATUS_META, docLevel, docNote, formatDate, todayISO } from '@/lib/domain';
-import { getVehicle, getVehicleOrders } from '@/lib/queries';
+import { LETTER_META, LEVEL_BADGE, STAGES, statusMeta, docLevel, docNote, formatDate, todayISO } from '@/lib/domain';
+import { getVehicle, getVehicleLetters, getVehicleOrders } from '@/lib/queries';
 
 export const metadata = { title: 'تفاصيل المركبة' };
 
@@ -17,9 +17,9 @@ export default async function VehicleDetails({ params, searchParams }: { params:
   const { error } = await searchParams;
   const v = await getVehicle(id);
   if (!v) notFound();
-  const orders = await getVehicleOrders(id);
+  const [orders, letters] = await Promise.all([getVehicleOrders(id), getVehicleLetters(id)]);
   const today = todayISO();
-  const st = STATUS_META[v.status];
+  const st = statusMeta(v.status, v.maint_running);
   const docs = [
     { label: 'التأمين', iso: v.insurance_expiry }, { label: 'الترخيص', iso: v.license_expiry }, { label: 'الصيانة القادمة', iso: v.next_service_date },
   ];
@@ -73,6 +73,22 @@ export default async function VehicleDetails({ params, searchParams }: { params:
           </ul>
         </section>
       </div>
+
+      <section className="card" aria-labelledby="h-letters">
+        <div className="card-h"><h2 id="h-letters">الكتب والمراسلات</h2><Link className="btn btn-s btn-sm" href={`/letters/new?vehicle=${v.id}`}><Icon name="plus" size={16} />كتاب جديد</Link></div>
+        {letters.length === 0 ? <p className="empty-s"><Icon name="mail" size={18} />لا كتب مرتبطة بهذه المركبة.</p> : (
+          <ul className="list">
+            {letters.map(l => (
+              <li key={l.id}>
+                <Link className="li li-c" href={`/letters/${l.id}`}>
+                  <span className="li-m"><span className="li-t">{l.subject}</span><span className="xs">{l.number ? <>رقم <bdi dir="ltr">{l.number}</bdi> · </> : null}<bdi>{formatDate(l.letter_date)}</bdi></span></span>
+                  <Badge cls={LETTER_META[l.status].badge}>{LETTER_META[l.status].label}</Badge>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       <section className="card" aria-labelledby="h-hist">
         <div className="card-h"><h2 id="h-hist">سجل الصيانة</h2></div>

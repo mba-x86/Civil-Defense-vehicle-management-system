@@ -1,8 +1,8 @@
 import Link from 'next/link';
 import { Badge } from '@/components/Badge';
 import { Icon, type IconName } from '@/components/Icon';
-import { STAGES, buildAlerts, groupAlerts, daysInWorkshop, formatDate, plural, todayISO } from '@/lib/domain';
-import { getFleet, getOpenOrders, getStations } from '@/lib/queries';
+import { STAGES, buildAlerts, daysSince, groupAlerts, daysInWorkshop, formatDate, plural, todayISO } from '@/lib/domain';
+import { getFleet, getLetters, getOpenOrders, getStations } from '@/lib/queries';
 
 export const metadata = { title: 'لوحة التحكم' };
 
@@ -25,7 +25,9 @@ function Ring({ parts, total, label }: { parts: { v: number; c: string }[]; tota
 }
 
 export default async function Dashboard() {
-  const [fleet, orders, stations] = await Promise.all([getFleet(), getOpenOrders(), getStations()]);
+  const [fleet, orders, stations, letters] = await Promise.all([getFleet(), getOpenOrders(), getStations(), getLetters()]);
+  const pending = letters.filter(l => l.status === 'pending').sort((a, b) => a.letter_date.localeCompare(b.letter_date));
+  const running = fleet.filter(v => v.status === 'maintenance' && v.maint_running).length;
   const today = todayISO();
   const alerts = buildAlerts(fleet, today);
   const groups = groupAlerts(alerts);
@@ -39,7 +41,7 @@ export default async function Dashboard() {
   const kpis: { label: string; v: number; sub: string; href: string; icon: IconName; tone: string }[] = [
     { label: 'إجمالي المركبات', v: total, sub: `في ${stations.length} مراكز`, href: '/vehicles', icon: 'truck', tone: 'info' },
     { label: 'جاهزة للخدمة', v: ready, sub: `${pct(ready)}% من الأسطول`, href: '/vehicles?status=ready', icon: 'check', tone: 'ok' },
-    { label: 'في الصيانة', v: maint, sub: late ? `${late} متأخرة عن الموعد` : 'لا تأخير', href: '/maintenance', icon: 'wrench', tone: 'warn' },
+    { label: 'في الصيانة', v: maint, sub: [late ? `${late} متأخرة عن الموعد` : 'لا تأخير', running ? `${running} منها تعمل` : ''].filter(Boolean).join(' · '), href: '/maintenance', icon: 'wrench', tone: 'warn' },
     { label: 'خارج الخدمة', v: out, sub: `${pct(out)}% من الأسطول`, href: '/vehicles?status=out_of_service', icon: 'ban', tone: 'bad' },
   ];
 
@@ -156,6 +158,31 @@ export default async function Dashboard() {
                         </span>
                       </span>
                       {isLate ? <Badge cls="b-bad">متأخرة</Badge> : <span className="xs nw">{plural(daysInWorkshop(o.started_at))}</span>}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+
+        <section className="card panel d-letters" aria-labelledby="h-letters">
+          <div className="card-h">
+            <h2 id="h-letters">كتب بانتظار الرد</h2>
+            <span className="acts"><Badge cls={pending.length ? 'b-warn' : 'b-neu'}>{pending.length}</Badge><Link href="/letters" className="xs">كل الكتب</Link></span>
+          </div>
+          {pending.length === 0 ? (
+            <p className="empty-s"><Icon name="check" size={18} />لا كتب بانتظار الرد.</p>
+          ) : (
+            <ul className="list scroll-y">
+              {pending.slice(0, 8).map(l => {
+                const d = daysSince(l.letter_date, today);
+                return (
+                  <li key={l.id}>
+                    <Link className="li li-c" href={`/letters/${l.id}`}>
+                      <bdi className="code">{l.vehicles?.code}</bdi>
+                      <span className="li-x"><span className="li-l">{l.subject}</span></span>
+                      <span className={`xs nw${d > 14 ? ' df-bad' : ''}`}>{d === 0 ? 'اليوم' : plural(d)}</span>
                     </Link>
                   </li>
                 );

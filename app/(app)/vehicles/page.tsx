@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { Badge } from '@/components/Badge';
 import { Icon } from '@/components/Icon';
-import { LEVEL_BADGE, STATUS_META, docLevel, docNote, todayISO, type VehicleStatus } from '@/lib/domain';
+import { LEVEL_BADGE, STATUS_META, statusMeta, docLevel, docNote, todayISO, type VehicleStatus } from '@/lib/domain';
 import { getStations, getTypes } from '@/lib/queries';
 import { createClient } from '@/lib/supabase/server';
 import type { VehicleRow } from '@/lib/types';
@@ -89,7 +89,7 @@ export default async function VehiclesPage({ searchParams }: { searchParams: SP 
                 <div key={v.id} className="vrow" role="listitem">
                   <span className="v-id"><Link className="vid" href={`/vehicles/${v.id}`}><bdi>{v.code}</bdi></Link><br /><span className="xs"><bdi>{v.plate ?? '—'}</bdi></span></span>
                   <span className="v-meta"><span>{v.vehicle_types?.name}</span><span className="xs">{v.stations?.name}</span></span>
-                  <span className="v-status"><Badge cls={STATUS_META[v.status].badge}>{STATUS_META[v.status].label}</Badge></span>
+                  <span className="v-status"><Badge cls={statusMeta(v.status, v.maint_running).badge}>{statusMeta(v.status, v.maint_running).label}</Badge></span>
                   <span className="v-docs">
                     <Badge cls={`${LEVEL_BADGE[ins.level]} dchip${ins.level === 'ok' ? ' ok' : ''}`}><span className="dl">التأمين: </span>{docNote(ins.level, ins.days)}</Badge>
                     <Badge cls={`${LEVEL_BADGE[lic.level]} dchip${lic.level === 'ok' ? ' ok' : ''}`}><span className="dl">الترخيص: </span>{docNote(lic.level, lic.days)}</Badge>
