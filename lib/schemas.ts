@@ -81,10 +81,5 @@ export const letterSchema = z.object({
   recipient: text(120),
   letter_date: z.iso.date('تاريخ الكتاب مطلوب'),
   notes: text(1000),
-});
-
-export const replySchema = z.object({
-  reply_date: z.iso.date('تاريخ الرد مطلوب'),
-  reply_number: text(60),
-  reply_note: text(1000),
+  reply_to: z.preprocess(v => (v === '' || v == null ? null : v), z.uuid().nullable()),
 });

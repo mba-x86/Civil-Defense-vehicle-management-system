@@ -4,9 +4,9 @@ import { Badge } from '@/components/Badge';
 import { ClampText } from '@/components/ClampText';
 import { ConfirmButton } from '@/components/ConfirmButton';
 import { DetailField } from '@/components/DetailField';
-import { AddFiles, ReplyForm } from '@/components/letters/ReplyForm';
+import { AddFiles } from '@/components/letters/AddFiles';
 import { FileList } from '@/components/letters/FileList';
-import { deleteLetter, reopenLetter } from '@/lib/actions';
+import { deleteLetter } from '@/lib/actions';
 import { SUPABASE_KEY, SUPABASE_URL } from '@/lib/env';
 import { DIRECTION_META, LETTER_META, daysSince, formatDate, plural, todayISO } from '@/lib/domain';
 import { getLetter, signedUrls } from '@/lib/queries';
@@ -24,8 +24,6 @@ export default async function LetterPage({ params, searchParams }: { params: Pro
   const urls = await signedUrls(l.letter_files.map(f => f.path));
   const incoming = l.direction === 'in';
   const m = incoming ? DIRECTION_META.in : LETTER_META[l.status];
-  const own = l.letter_files.filter(f => f.kind === 'letter');
-  const reply = l.letter_files.filter(f => f.kind === 'reply');
   const order = l.maintenance_orders[0];
   const url = SUPABASE_URL(), key = SUPABASE_KEY();
   const wait = l.status === 'pending' ? daysSince(l.letter_date, today) : null;
@@ -44,11 +42,16 @@ export default async function LetterPage({ params, searchParams }: { params: Pro
         </div>
         <div className="acts">
           {(incoming || l.status === 'replied') && !order && <Link className="btn btn-p" href={`/maintenance/new?vehicle=${l.vehicle_id}&letter=${l.id}`}>إرسال المركبة للصيانة</Link>}
+          {!incoming && <Link className={`btn ${l.status === 'pending' ? 'btn-p' : 'btn-s'}`} href={`/letters/new?reply_to=${l.id}`}>تسجيل الرد (كتاب وارد)</Link>}
           <Link className="btn btn-s" href={`/letters/${l.id}/edit`}>تعديل</Link>
           <form action={deleteLetter}><input type="hidden" name="id" value={l.id} />
             <ConfirmButton label="حذف" danger title="حذف الكتاب؟" confirmText="سيُحذف الكتاب وكل ملفاته نهائياً، ولا يمكن التراجع." confirmLabel="حذف نهائي" /></form>
         </div>
       </div>
+
+      {l.parent && (
+        <div className="callout c-info"><div><h3>رد على كتاب صادر</h3><p className="sub"><Link href={`/letters/${l.parent.id}`}>{l.parent.number ? `رقم ${l.parent.number} · ` : ''}{l.parent.subject}</Link></p></div></div>
+      )}
 
       {order && (
         <div className="callout c-info"><div><h3>مرتبط بأمر صيانة</h3><p className="sub">{order.finished_at ? 'أمر الصيانة منتهٍ.' : 'أمر الصيانة جارٍ.'} <Link href="/maintenance">عرض الصيانة</Link></p></div></div>
@@ -63,29 +66,24 @@ export default async function LetterPage({ params, searchParams }: { params: Pro
             <DetailField label={incoming ? 'الجهة المرسِلة' : 'الجهة الموجّه إليها'}>{l.recipient}</DetailField>
           </dl>
           {l.notes && <div className="pad"><h3 className="mc-lbl">ملاحظات</h3><ClampText text={l.notes} lines={4} /></div>}
-          <div className="pad"><h3 className="mc-lbl">صورة الكتاب</h3><FileList files={own} urls={urls} letterId={l.id} /></div>
-          <details className="pad more"><summary>إضافة ملفات للكتاب</summary><AddFiles id={l.id} kind="letter" supabaseUrl={url} supabaseKey={key} /></details>
+          <div className="pad"><h3 className="mc-lbl">صورة الكتاب</h3><FileList files={l.letter_files} urls={urls} letterId={l.id} /></div>
+          <details className="pad more"><summary>إضافة ملفات للكتاب</summary><AddFiles id={l.id} supabaseUrl={url} supabaseKey={key} /></details>
         </section>
 
         {!incoming && <section className="card" aria-labelledby="h-r">
-          <div className="card-h"><h2 id="h-r">الرد على الكتاب</h2></div>
-          {l.status === 'pending' ? (
-            <div className="pad"><p className="sub rp-h">لم يُرد على الكتاب بعد. عند وصول الرد سجّله هنا على هذا الكتاب (لا تضفه ككتاب وارد)، ثم أرسل المركبة للصيانة.</p>
-              <ReplyForm id={l.id} today={today} supabaseUrl={url} supabaseKey={key} /></div>
+          <div className="card-h"><h2 id="h-r">الردود الواردة</h2></div>
+          {l.replies.length === 0 ? (
+            <div className="pad"><p className="sub rp-h">لم يصل رد بعد. عند وصوله سجّله ككتاب وارد مرتبط بهذا الكتاب، فيصبح «تم الرد» تلقائياً.</p>
+              <Link className="btn btn-p" href={`/letters/new?reply_to=${l.id}`}>تسجيل الرد</Link></div>
           ) : (
-            <>
-              <dl className="dfs grid-2 pad">
-                <DetailField label="تاريخ الرد"><bdi>{formatDate(l.reply_date)}</bdi></DetailField>
-                <DetailField label="رقم كتاب الرد">{l.reply_number && <bdi dir="ltr">{l.reply_number}</bdi>}</DetailField>
-              </dl>
-              {l.reply_note && <div className="pad"><h3 className="mc-lbl">ملاحظات الرد</h3><ClampText text={l.reply_note} lines={4} /></div>}
-              <div className="pad"><h3 className="mc-lbl">صورة الرد</h3><FileList files={reply} urls={urls} letterId={l.id} /></div>
-              <details className="pad more"><summary>إضافة ملفات للرد</summary><AddFiles id={l.id} kind="reply" supabaseUrl={url} supabaseKey={key} /></details>
-              <div className="pad">
-                <form action={reopenLetter}><input type="hidden" name="id" value={l.id} />
-                  <ConfirmButton className="btn btn-t" label="إلغاء تسجيل الرد" title="إلغاء تسجيل الرد؟" confirmText="يعود الكتاب إلى «بانتظار الرد» وتُمسح بيانات الرد (الملفات تبقى)." confirmLabel="إلغاء التسجيل" /></form>
-              </div>
-            </>
+            <ul className="list">
+              {l.replies.map(x => (
+                <li key={x.id}><Link className="li li-c" href={`/letters/${x.id}`}>
+                  <span className="li-m"><span className="li-t">{x.subject}</span><span className="xs">{x.number ? <>رقم <bdi dir="ltr">{x.number}</bdi> · </> : null}<bdi>{formatDate(x.letter_date)}</bdi></span></span>
+                  <Badge cls="b-neu">وارد</Badge>
+                </Link></li>
+              ))}
+            </ul>
           )}
         </section>}
       </div>

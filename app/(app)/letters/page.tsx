@@ -18,6 +18,9 @@ export default async function LettersPage({ searchParams }: { searchParams: Prom
   const filter = FILTERS.some(x => x.k === f) ? f : '';
   const count = (k: string) => all.filter(l => match(k, l)).length;
   const rows = all.filter(l => match(filter, l));
+  const byId = new Map(all.map(l => [l.id, l]));
+  const lastReply = new Map<string, string>();
+  for (const l of all) if (l.reply_to && (lastReply.get(l.reply_to) ?? '') < l.letter_date) lastReply.set(l.reply_to, l.letter_date);
   return (
     <>
       <div className="ph">
@@ -50,12 +53,12 @@ export default async function LettersPage({ searchParams }: { searchParams: Prom
                     <span className="lt-v"><bdi className="vid">{l.vehicles?.code ?? '—'}</bdi><span className="xs">{l.vehicles?.stations?.name}</span></span>
                     <span className="lt-m">
                       <strong>{l.subject}</strong>
-                      <span className="xs"><b className={`dir dir-${l.direction}`}>{DIRECTION_META[l.direction].label}</b> · {l.number ? <>رقم <bdi dir="ltr">{l.number}</bdi> · </> : null}<bdi>{formatDate(l.letter_date)}</bdi>{l.recipient ? ` · ${l.recipient}` : ''}</span>
+                      <span className="xs"><b className={`dir dir-${l.direction}`}>{DIRECTION_META[l.direction].label}</b>{l.reply_to && byId.get(l.reply_to) ? <> · رد على <bdi>{byId.get(l.reply_to)!.number ?? byId.get(l.reply_to)!.subject}</bdi></> : null} · {l.number ? <>رقم <bdi dir="ltr">{l.number}</bdi> · </> : null}<bdi>{formatDate(l.letter_date)}</bdi>{l.recipient ? ` · ${l.recipient}` : ''}</span>
                     </span>
                     <span className="lt-s">
                       <Badge cls={m.badge}>{m.label}</Badge>
                       {wait !== null && <span className="xs">{wait === 0 ? 'اليوم' : `منذ ${plural(wait)}`}</span>}
-                      {l.status === 'replied' && l.reply_date && <span className="xs">بتاريخ <bdi>{formatDate(l.reply_date)}</bdi></span>}
+                      {l.status === 'replied' && lastReply.get(l.id) && <span className="xs">بتاريخ <bdi>{formatDate(lastReply.get(l.id)!)}</bdi></span>}
                     </span>
                   </Link>
                 </li>

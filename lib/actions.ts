@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
-import { ALLOWED_MIME, MAX_FILE, MAX_FILES, fieldErrors, finishSchema, letterSchema, parseFiles, refSchemas, replySchema, sendSchema, vehicleSchema } from '@/lib/schemas';
+import { ALLOWED_MIME, MAX_FILE, MAX_FILES, fieldErrors, finishSchema, letterSchema, parseFiles, refSchemas, sendSchema, vehicleSchema } from '@/lib/schemas';
 import type { FormState } from '@/lib/types';
 
 const REF_PATH = { vehicle_types: '/types', stations: '/stations' } as const;
@@ -177,10 +177,10 @@ export async function signUploads(letterId: string, files: { name: string; type:
   return { items };
 }
 
-async function insertFiles(letterId: string, kind: 'letter' | 'reply', files: NonNullable<ReturnType<typeof parseFiles>>) {
+async function insertFiles(letterId: string, files: NonNullable<ReturnType<typeof parseFiles>>) {
   if (files.length === 0) return null;
   const supabase = await createClient();
-  const { error } = await supabase.from('letter_files').insert(files.map(f => ({ letter_id: letterId, kind, ...f })));
+  const { error } = await supabase.from('letter_files').insert(files.map(f => ({ letter_id: letterId, kind: 'letter' as const, ...f })));
   return error;
 }
 
@@ -196,46 +196,30 @@ export async function saveLetter(_: FormState, fd: FormData): Promise<FormState>
   const files = parseFiles(values.files, id);
   if (files === null) return { error: 'تعذّر قراءة الملفات المرفوعة، أعد رفعها', values };
   const supabase = await createClient();
-  const { data: existing } = await supabase.from('letters').select('id, direction').eq('id', id).maybeSingle();
-  // Incoming letters are simply «received»; switching an existing letter's direction resets its reply state.
-  const state = parsed.data.direction === 'in'
-    ? { status: 'received' as const, reply_date: null, reply_number: null, reply_note: null }
-    : existing && existing.direction === 'in' ? { status: 'pending' as const } : {};
+  const d = parsed.data;
+  const { data: existing } = await supabase.from('letters').select('id, direction, vehicle_id').eq('id', id).maybeSingle();
+  // An incoming letter may answer one outgoing letter (same vehicle) or stand alone.
+  const replyTo = d.direction === 'in' ? d.reply_to : null;
+  let vehicleId = d.vehicle_id;
+  if (replyTo) {
+    const { data: parent } = await supabase.from('letters').select('id, vehicle_id, direction').eq('id', replyTo).maybeSingle();
+    if (!parent || parent.direction !== 'out' || parent.id === id) return { error: 'الكتاب الصادر المرتبط غير صالح', values };
+    vehicleId = parent.vehicle_id;
+  }
+  if (existing?.direction === 'out' && d.direction === 'in') {
+    const { count } = await supabase.from('letters').select('id', { count: 'exact', head: true }).eq('reply_to', id);
+    if (count) return { error: 'لا يمكن تحويل كتاب صادر عليه ردود إلى وارد', values };
+  }
+  // Incoming letters are «received»; an outgoing one is pending until an incoming letter answers it (the database keeps that in sync).
+  const state = d.direction === 'in' ? { status: 'received' as const } : existing?.direction === 'in' ? { status: 'pending' as const } : {};
+  const payload = { ...d, vehicle_id: vehicleId, reply_to: replyTo, ...state };
   const { error } = existing
-    ? await supabase.from('letters').update({ ...parsed.data, ...state }).eq('id', id)
-    : await supabase.from('letters').insert({ id, ...parsed.data, ...state });
+    ? await supabase.from('letters').update(payload).eq('id', id)
+    : await supabase.from('letters').insert({ id, ...payload });
   if (error) return { error: dbMessage(error), values };
-  const fileErr = await insertFiles(id, 'letter', files);
+  if (existing && d.direction === 'out' && existing.vehicle_id !== vehicleId) await supabase.from('letters').update({ vehicle_id: vehicleId }).eq('reply_to', id);
+  const fileErr = await insertFiles(id, files);
   if (fileErr) return { error: 'حُفظ الكتاب لكن تعذّر ربط الملفات، أضفها من صفحة الكتاب', values };
-  revalidatePath('/', 'layout');
-  redirect(`/letters/${id}`);
-}
-
-export async function markReplied(_: FormState, fd: FormData): Promise<FormState> {
-  const values = raw(fd);
-  const id = values.id ?? '';
-  if (!UUID_RE.test(id)) return { error: 'طلب غير صالح', values };
-  if (values.uploading === '1') return { error: BUSY, values };
-  const parsed = replySchema.safeParse(values);
-  if (!parsed.success) return { fieldErrors: fieldErrors(parsed.error), values };
-  const files = parseFiles(values.files, id);
-  if (files === null) return { error: 'تعذّر قراءة الملفات المرفوعة، أعد رفعها', values };
-  const supabase = await createClient();
-  const { data, error } = await supabase.from('letters').update({ status: 'replied', ...parsed.data }).eq('id', id).eq('direction', 'out').select('id');
-  if (error) return { error: dbMessage(error), values };
-  if (!data?.length) return { error: dbMessage({ code: 'P0002', message: '' }), values };
-  const fileErr = await insertFiles(id, 'reply', files);
-  if (fileErr) return { error: 'سُجّل الرد لكن تعذّر ربط الملفات، أضفها من «إضافة ملفات»', values };
-  revalidatePath('/', 'layout');
-  redirect(`/letters/${id}`);
-}
-
-export async function reopenLetter(fd: FormData): Promise<void> {
-  const id = String(fd.get('id') ?? '');
-  const supabase = await createClient();
-  const { error } = await supabase.from('letters')
-    .update({ status: 'pending', reply_date: null, reply_number: null, reply_note: null }).eq('id', id).eq('direction', 'out');
-  if (error) redirect(`/letters/${id}?error=${encodeURIComponent(dbMessage(error))}`);
   revalidatePath('/', 'layout');
   redirect(`/letters/${id}`);
 }
@@ -243,12 +227,11 @@ export async function reopenLetter(fd: FormData): Promise<void> {
 export async function addLetterFiles(_: FormState, fd: FormData): Promise<FormState> {
   const values = raw(fd);
   const id = values.id ?? '';
-  const kind = values.kind === 'reply' ? 'reply' : 'letter';
   if (!UUID_RE.test(id)) return { error: 'طلب غير صالح' };
   if (values.uploading === '1') return { error: BUSY };
   const files = parseFiles(values.files, id);
   if (files === null || files.length === 0) return { error: files === null ? 'تعذّر قراءة الملفات المرفوعة، أعد رفعها' : 'اختر ملفاً أولاً' };
-  const err = await insertFiles(id, kind, files);
+  const err = await insertFiles(id, files);
   if (err) return { error: 'تعذّر ربط الملفات، أعد المحاولة' };
   revalidatePath(`/letters/${id}`);
   return { done: true };

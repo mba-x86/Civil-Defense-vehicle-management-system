@@ -71,7 +71,22 @@ export async function getLetter(id: string): Promise<LetterDetail | null> {
   const s = await createClient();
   const { data, error } = await s.from('letters').select(`${LETTER_SELECT}, letter_files(*), maintenance_orders(id, finished_at)`).eq('id', id).maybeSingle();
   if (error) throw new Error(`letter: ${error.message}`);
-  return data as LetterDetail | null;
+  if (!data) return null;
+  const REF = 'id, number, subject, letter_date';
+  const [parent, replies] = await Promise.all([
+    data.reply_to ? s.from('letters').select(REF).eq('id', data.reply_to).maybeSingle() : Promise.resolve({ data: null, error: null }),
+    s.from('letters').select(REF).eq('reply_to', id).order('letter_date'),
+  ]);
+  if (parent.error) throw new Error(`letter parent: ${parent.error.message}`);
+  if (replies.error) throw new Error(`letter replies: ${replies.error.message}`);
+  return { ...data, parent: parent.data, replies: replies.data ?? [] } as unknown as LetterDetail;
+}
+
+export type OutLetter = { id: string; vehicle_id: string; number: string | null; subject: string };
+/** Outgoing letters an incoming letter can answer. */
+export async function getOutLetters(): Promise<OutLetter[]> {
+  const s = await createClient();
+  return check(await s.from('letters').select('id, vehicle_id, number, subject').eq('direction', 'out').order('letter_date', { ascending: false }), 'out letters') as OutLetter[];
 }
 
 export type SendLetter = { id: string; vehicle_id: string; direction: 'out' | 'in'; number: string | null; subject: string; status: 'pending' | 'replied' | 'received'; letter_date: string };

@@ -25,10 +25,12 @@ export type FormState = { done?: boolean; error?: string; fieldErrors?: Record<s
 export type LetterStatus = 'pending' | 'replied' | 'received';
 export type LetterDirection = 'out' | 'in';
 export type StageNote = { id: string; stage: number; note: string; created_at: string };
-export type LetterFile = { id: string; letter_id: string; kind: 'letter' | 'reply'; path: string; name: string; size: number; mime: string };
+export type LetterFile = { id: string; letter_id: string; kind: 'letter'; path: string; name: string; size: number; mime: string };
 export type Letter = {
   id: string; vehicle_id: string; direction: LetterDirection; number: string | null; subject: string; recipient: string | null; letter_date: string;
-  status: LetterStatus; reply_date: string | null; reply_number: string | null; reply_note: string | null; notes: string | null; created_at: string;
+  status: LetterStatus; reply_to: string | null; notes: string | null; created_at: string;
 };
 export type LetterRow = Letter & { vehicles: { code: string; plate: string | null; vehicle_types: { name: string } | null; stations: { name: string } | null } | null };
-export type LetterDetail = LetterRow & { letter_files: LetterFile[]; maintenance_orders: { id: string; finished_at: string | null }[] };
+export type LetterRef = { id: string; number: string | null; subject: string; letter_date: string };
+/** `parent` is the outgoing letter this one answers; `replies` are the incoming letters that answer this outgoing one. */
+export type LetterDetail = LetterRow & { letter_files: LetterFile[]; maintenance_orders: { id: string; finished_at: string | null }[]; parent: LetterRef | null; replies: LetterRef[] };

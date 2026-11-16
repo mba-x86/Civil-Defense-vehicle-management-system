@@ -3,13 +3,14 @@ import { LetterForm } from '@/components/letters/LetterForm';
 import type { PickVehicle } from '@/components/VehiclePicker';
 import { SUPABASE_KEY, SUPABASE_URL } from '@/lib/env';
 import { todayISO } from '@/lib/domain';
-import { getFleet } from '@/lib/queries';
+import { getFleet, getLetter, getOutLetters } from '@/lib/queries';
 
 export const metadata = { title: 'كتاب جديد' };
 
-export default async function NewLetter({ searchParams }: { searchParams: Promise<{ vehicle?: string; dir?: string }> }) {
-  const { vehicle, dir } = await searchParams;
-  const fleet = await getFleet();
+export default async function NewLetter({ searchParams }: { searchParams: Promise<{ vehicle?: string; dir?: string; reply_to?: string }> }) {
+  const { vehicle, dir, reply_to } = await searchParams;
+  const [fleet, outLetters, parent] = await Promise.all([getFleet(), getOutLetters(), reply_to ? getLetter(reply_to) : Promise.resolve(null)]);
+  const answering = parent && parent.direction === 'out' ? parent : null;
   const picks: PickVehicle[] = fleet.map(v => ({
     id: v.id, code: v.code, plate: v.plate, type: v.vehicle_types?.name ?? '', station: v.stations?.name ?? '',
     stationId: v.station_id, status: v.status === 'out_of_service' ? 'out_of_service' : 'ready',
@@ -20,7 +21,8 @@ export default async function NewLetter({ searchParams }: { searchParams: Promis
       <div className="form-wrap">
         {fleet.length === 0
           ? <div className="callout c-warn"><div><h3>لا توجد مركبات</h3><p className="sub">أضف مركبة أولاً. <Link href="/vehicles/new">إضافة مركبة</Link></p></div></div>
-          : <LetterForm id={crypto.randomUUID()} vehicles={picks} initialVehicle={vehicle} initialDirection={dir === 'in' ? 'in' : 'out'} today={todayISO()} supabaseUrl={SUPABASE_URL()} supabaseKey={SUPABASE_KEY()} />}
+          : <LetterForm id={crypto.randomUUID()} vehicles={picks} outLetters={outLetters} initialVehicle={answering?.vehicle_id ?? vehicle} initialDirection={answering || dir === 'in' ? 'in' : 'out'} initialReplyTo={answering?.id}
+            prefill={answering ? { subject: `رد على: ${answering.subject}`.slice(0, 200), recipient: answering.recipient } : undefined} today={todayISO()} supabaseUrl={SUPABASE_URL()} supabaseKey={SUPABASE_KEY()} />}
       </div>
     </>
   );
