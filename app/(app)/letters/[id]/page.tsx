@@ -44,12 +44,25 @@ export default async function LetterPage({ params, searchParams }: { params: Pro
         </div>
         <div className="acts">
           {(incoming || l.status === 'replied') && !order && <Link className="btn btn-p" href={`/maintenance/new?vehicle=${l.vehicle_id}&letter=${l.id}`}>إرسال المركبة للصيانة</Link>}
+          {l.parent && <Link className="btn btn-s" href={`/letters/${l.parent.id}`}>↩ الكتاب المردود عليه</Link>}
           {kind === 'out' && <Link className={`btn ${l.status === 'pending' ? 'btn-p' : 'btn-s'}`} href={`/letters/new?reply_to=${l.id}`}>إضافة كتاب رد</Link>}
           <Link className="btn btn-s" href={`/letters/${l.id}/edit`}>تعديل</Link>
           <form action={deleteLetter}><input type="hidden" name="id" value={l.id} />
             <ConfirmButton label="حذف" danger title="حذف الكتاب؟" confirmText="سيُحذف الكتاب وكل ملفاته نهائياً، ولا يمكن التراجع." confirmLabel="حذف نهائي" /></form>
         </div>
       </div>
+
+      {l.parent && (
+        <Link href={`/letters/${l.parent.id}`} className="pcard">
+          <span className="pcard-ic" aria-hidden="true">↩</span>
+          <span className="pcard-b">
+            <span className="pcard-k">هذا الكتاب رد على الكتاب الصادر</span>
+            <strong>{l.parent.subject}</strong>
+            <span className="xs">{l.parent.number ? <>رقم <bdi dir="ltr">{l.parent.number}</bdi> · </> : null}<bdi>{formatDate(l.parent.letter_date)}</bdi></span>
+          </span>
+          <span className="pcard-go">فتح الكتاب ←</span>
+        </Link>
+      )}
 
       {order && (
         <div className="callout c-info"><div><h3>مرتبط بأمر صيانة</h3><p className="sub">{order.finished_at ? 'أمر الصيانة منتهٍ.' : 'أمر الصيانة جارٍ.'} <Link href="/maintenance">عرض الصيانة</Link></p></div></div>

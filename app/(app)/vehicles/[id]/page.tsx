@@ -5,6 +5,7 @@ import { Icon } from '@/components/Icon';
 import { ClampText } from '@/components/ClampText';
 import { ConfirmButton } from '@/components/ConfirmButton';
 import { DetailField } from '@/components/DetailField';
+import { ParentLink } from '@/components/letters/ParentRef';
 import { StageNotesHistory } from '@/components/maintenance/StageNotes';
 import { KindBadge, PriorityBadge } from '@/components/StatusBadges';
 import { deleteVehicle } from '@/lib/actions';
@@ -20,6 +21,7 @@ export default async function VehicleDetails({ params, searchParams }: { params:
   if (!v) notFound();
   const [orders, letters] = await Promise.all([getVehicleOrders(id), getVehicleLetters(id)]);
   const today = todayISO();
+  const byId = new Map(letters.map(l => [l.id, l]));
   const st = statusMeta(v.status, v.is_running);
   const docs = [
     { label: 'التأمين', iso: v.insurance_expiry }, { label: 'الترخيص', iso: v.license_expiry }, { label: 'الصيانة القادمة', iso: v.next_service_date },
@@ -85,6 +87,7 @@ export default async function VehicleDetails({ params, searchParams }: { params:
                   <span className="li-m"><span className="li-t">{l.subject}</span><span className="xs"><b className={`dir dir-${l.direction}`}>{KIND_META[letterKind(l)].short}</b> · {l.number ? <>رقم <bdi dir="ltr">{l.number}</bdi> · </> : null}<bdi>{formatDate(l.letter_date)}</bdi></span></span>
                   {l.direction === 'out' ? <Badge cls={LETTER_META[l.status].badge}>{LETTER_META[l.status].label}</Badge> : <Badge cls={KIND_META[letterKind(l)].badge}>{KIND_META[letterKind(l)].short}</Badge>}
                 </Link>
+                {l.reply_to && byId.get(l.reply_to) && <ParentLink parent={byId.get(l.reply_to)!} />}
               </li>
             ))}
           </ul>

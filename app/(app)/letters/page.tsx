@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { Badge } from '@/components/Badge';
 import { Icon } from '@/components/Icon';
+import { ParentLink } from '@/components/letters/ParentRef';
 import { KIND_META, LETTER_META, letterKind, daysSince, formatDate, plural, todayISO } from '@/lib/domain';
 import { getLetters } from '@/lib/queries';
 
@@ -56,7 +57,7 @@ export default async function LettersPage({ searchParams }: { searchParams: Prom
                     <span className="lt-v"><bdi className="vid">{l.vehicles?.code ?? '—'}</bdi><span className="xs">{l.vehicles?.stations?.name}</span></span>
                     <span className="lt-m">
                       <strong>{l.subject}</strong>
-                      <span className="xs"><b className={`dir dir-${l.direction}`}>{KIND_META[kind].short}</b>{l.reply_to && byId.get(l.reply_to) ? <> على <bdi>{byId.get(l.reply_to)!.number ?? byId.get(l.reply_to)!.subject}</bdi></> : null} · {l.number ? <>رقم <bdi dir="ltr">{l.number}</bdi> · </> : null}<bdi>{formatDate(l.letter_date)}</bdi>{l.recipient ? ` · ${l.recipient}` : ''}</span>
+                      <span className="xs"><b className={`dir dir-${l.direction}`}>{KIND_META[kind].short}</b> · {l.number ? <>رقم <bdi dir="ltr">{l.number}</bdi> · </> : null}<bdi>{formatDate(l.letter_date)}</bdi>{l.recipient ? ` · ${l.recipient}` : ''}</span>
                     </span>
                     <span className="lt-s">
                       <Badge cls={m.badge}>{m.label}</Badge>
@@ -64,6 +65,7 @@ export default async function LettersPage({ searchParams }: { searchParams: Prom
                       {l.status === 'replied' && lastReply.get(l.id) && <span className="xs">بتاريخ <bdi>{formatDate(lastReply.get(l.id)!)}</bdi></span>}
                     </span>
                   </Link>
+                  {l.reply_to && byId.get(l.reply_to) && <ParentLink parent={byId.get(l.reply_to)!} />}
                 </li>
               );
             })}
