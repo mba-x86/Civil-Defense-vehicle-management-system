@@ -59,10 +59,10 @@ export function TabBar({ admin, user, role }: { admin: boolean; user: string; ro
         <div className="msheet-b">
           {groups.map(g => (
             <section key={g.title}>
-              <h2 className="msheet-t">{g.title}</h2>
+              {g.title && <h2 className="msheet-t">{g.title}</h2>}
               <ul>
                 {g.items.map(i => {
-                  const on = match(path, i.href) && !groups.flatMap(x => x.items).some(o => o.href.length > i.href.length && match(path, o.href));
+                  const on = [i.href, ...(i.also ?? [])].some(h => match(path, h)) && !groups.flatMap(x => x.items).some(o => o.href.length > i.href.length && match(path, o.href));
                   return (
                     <li key={i.href}><Link href={i.href} className={`msheet-i${on ? ' on' : ''}`} aria-current={on ? 'page' : undefined}>
                       <Icon name={i.icon} size={20} /><span>{i.label}</span><Icon name="chevron" size={16} />

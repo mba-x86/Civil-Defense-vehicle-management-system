@@ -756,3 +756,15 @@ html[data-nav=collapsed] .sb-me { display: none; }
 .msheet-i.on { background: var(--info-bg); color: var(--primary); font-weight: 600; } .msheet-i.on > svg:first-child { color: var(--primary); }
 .msheet-out { width: 100%; justify-content: center; min-height: 46px; color: var(--bad); border-color: var(--bad-bd); }
 .tab { border: 0; background: none; font: inherit; font-size: 11px; cursor: pointer; }
+
+/* Settings */
+.set-h { display: flex; flex-direction: column; gap: 6px; margin-bottom: -4px; }
+.set-t { font-size: 18px; font-weight: 600; color: var(--tx); }
+.set-tabs { padding: 0; background: none; border-bottom: 1px solid var(--bd); }
+.set-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.set-c { display: flex; align-items: center; gap: 14px; padding: 16px; color: var(--tx); transition: border-color var(--t-fast) var(--ease); }
+.set-c:hover { border-color: var(--bd-strong); color: var(--tx); }
+.set-c > svg:last-child { color: var(--tx3); flex: none; }
+.set-ic { flex: none; width: 40px; height: 40px; border-radius: var(--r-md); background: var(--neu-bg); color: var(--tx2); display: inline-flex; align-items: center; justify-content: center; }
+.set-b { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.set-b strong { font-weight: 600; }
