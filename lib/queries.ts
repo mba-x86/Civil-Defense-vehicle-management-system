@@ -27,6 +27,33 @@ export const getWorkshops = cache(async (): Promise<Workshop[]> => {
   return check(await s.from('workshops').select('*').order('name'), 'workshops') as Workshop[];
 });
 
+export async function getWorkshop(id: string): Promise<Workshop | null> {
+  const s = await createClient();
+  const { data, error } = await s.from('workshops').select('*').eq('id', id).maybeSingle();
+  if (error) throw new Error(`workshop: ${error.message}`);
+  return data as Workshop | null;
+}
+
+/** Every work order sent to a workshop, newest first. */
+export async function getWorkshopOrders(id: string): Promise<OrderRow[]> {
+  const s = await createClient();
+  return check(await s.from('maintenance_orders').select(ORDER_SELECT).eq('workshop_id', id).order('started_at', { ascending: false }), 'workshop orders') as OrderRow[];
+}
+
+/** Per-workshop load derived from its orders (a workshop with no open order is «متاحة»). */
+export async function getWorkshopLoad(): Promise<Map<string, { open: number; total: number; last: string | null }>> {
+  const s = await createClient();
+  const rows = check(await s.from('maintenance_orders').select('workshop_id, finished_at, started_at').not('workshop_id', 'is', null), 'workshop load') as { workshop_id: string; finished_at: string | null; started_at: string }[];
+  const m = new Map<string, { open: number; total: number; last: string | null }>();
+  for (const r of rows) {
+    const x = m.get(r.workshop_id) ?? { open: 0, total: 0, last: null };
+    x.total++; if (!r.finished_at) x.open++;
+    if (!x.last || r.started_at > x.last) x.last = r.started_at;
+    m.set(r.workshop_id, x);
+  }
+  return m;
+}
+
 export const getStations = cache(async (): Promise<Station[]> => {
   const s = await createClient();
   return check(await s.from('stations').select('*').order('name'), 'stations');

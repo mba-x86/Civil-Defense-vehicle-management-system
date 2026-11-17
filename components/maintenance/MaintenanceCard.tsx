@@ -7,11 +7,12 @@ import { MaintenanceActions } from '@/components/maintenance/MaintenanceActions'
 import { StageNotes } from '@/components/maintenance/StageNotes';
 import { MaintenanceProgress } from '@/components/maintenance/MaintenanceProgress';
 import { daysInWorkshop, daysUntil, formatDate, plural } from '@/lib/domain';
-import type { OrderRow } from '@/lib/types';
+import type { OrderRow, Workshop } from '@/lib/types';
+import { OrderWorkshop } from '@/components/maintenance/OrderWorkshop';
 
 /** Open work order: identity → progress + description → details → actions. */
 /** `manage`: system admin controls; unit managers see the order read-only. */
-export function MaintenanceCard({ o, today, manage = true }: { o: OrderRow; today: string; manage?: boolean }) {
+export function MaintenanceCard({ o, today, manage = true, workshops = [] }: { o: OrderRow; today: string; manage?: boolean; workshops?: Workshop[] }) {
   const due = o.expected_date ? daysUntil(o.expected_date, today) : null;
   const late = due !== null && due < 0;
   const v = o.vehicles;
@@ -50,9 +51,7 @@ export function MaintenanceCard({ o, today, manage = true }: { o: OrderRow; toda
             sub={due === null ? undefined : late ? `متأخرة ${plural(due)}` : due === 0 ? 'اليوم' : `بعد ${plural(due)}`}>
             {o.expected_date && <bdi>{formatDate(o.expected_date)}</bdi>}
           </DetailField>
-          <DetailField label="الورشة" sub={o.workshops ? o.workshops.address : undefined}>
-            {o.workshops ? <>{o.workshops.name} · <a href={`tel:${o.workshops.phone.replace(/\s/g, '')}`} dir="ltr">{o.workshops.phone}</a></> : o.workshop}
-          </DetailField>
+          <div className="df"><dt>الورشة</dt><dd><OrderWorkshop o={o} workshops={workshops} manage={manage} /></dd></div>
           {o.letter_id && <DetailField label="الكتاب المرتبط"><Link href={`/letters/${o.letter_id}`}>{o.letters?.number ? <>رقم <bdi dir="ltr">{o.letters.number}</bdi></> : o.letters?.subject}</Link></DetailField>}
         </dl>
       </div>

@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { ConfirmButton } from '@/components/ConfirmButton';
 import { DateInput } from '@/components/DateInput';
 import { Icon } from '@/components/Icon';
-import { finishMaintenance, setRunning, setStage } from '@/lib/actions';
+import { cancelMaintenance, finishMaintenance, setRunning, setStage } from '@/lib/actions';
 import { STAGES } from '@/lib/domain';
 import type { OrderRow } from '@/lib/types';
 
@@ -38,6 +38,11 @@ export function MaintenanceActions({ o }: { o: OrderRow }) {
         <button className="btn btn-s" type="submit">{o.running ? 'تسجيلها متوقفة' : 'تسجيلها عاملة'}</button>
       </form>
       <Link className="btn btn-t mc-nav" href={`/vehicles/${o.vehicle_id}`}>ملف المركبة</Link>
+      <form action={cancelMaintenance}>
+        <input type="hidden" name="order_id" value={o.id} />
+        <ConfirmButton className="btn btn-t" label="حذف الأمر" danger title={`حذف أمر صيانة ${o.vehicles?.code ?? ''}؟`}
+          confirmText="للأوامر المسجّلة بالخطأ: يُحذف الأمر وملاحظاته، وتعود المركبة «جاهزة». الورشة تبقى في الدليل." confirmLabel="حذف الأمر" />
+      </form>
     </div>
   );
 }

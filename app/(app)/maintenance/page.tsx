@@ -4,14 +4,14 @@ import { Icon } from '@/components/Icon';
 import { MaintenanceCard } from '@/components/maintenance/MaintenanceCard';
 import { reopenMaintenance } from '@/lib/actions';
 import { KIND_LABEL, formatDate, todayISO } from '@/lib/domain';
-import { getOpenOrders, getRecentFinished } from '@/lib/queries';
+import { getOpenOrders, getRecentFinished, getWorkshops } from '@/lib/queries';
 import { getMe } from '@/lib/auth';
 
 export const metadata = { title: 'الصيانة الجارية' };
 
 export default async function MaintenancePage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const { error } = await searchParams;
-  const [open, finished, me] = await Promise.all([getOpenOrders(), getRecentFinished(), getMe()]);
+  const [open, finished, me, workshops] = await Promise.all([getOpenOrders(), getRecentFinished(), getMe(), getWorkshops()]);
   const admin = me?.role === 'admin';
   const today = todayISO();
   return (
@@ -25,7 +25,7 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
       {open.length === 0 ? (
         <div className="card empty"><Icon name="wrench" size={28} /><strong>لا مركبات في الصيانة حالياً</strong>{admin && <Link className="btn btn-p" href="/maintenance/new">إرسال مركبة للصيانة</Link>}</div>
       ) : (
-        <div className="mc-list">{open.map(o => <MaintenanceCard key={o.id} o={o} today={today} manage={admin} />)}</div>
+        <div className="mc-list">{open.map(o => <MaintenanceCard key={o.id} o={o} today={today} manage={admin} workshops={workshops} />)}</div>
       )}
 
       {finished.length > 0 && (

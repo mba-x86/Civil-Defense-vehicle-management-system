@@ -121,6 +121,49 @@ export async function deleteVehicle(fd: FormData): Promise<void> {
 const MAINT_ADMIN = 'إرسال المركبات للصيانة وإدارة أوامرها من صلاحية مدير النظام';
 const isAdmin = async () => (await getMe())?.role === 'admin';
 
+type Sb = Awaited<ReturnType<typeof createClient>>;
+/** Workshop for an order: '' none, a directory id, or 'new' (registered here; phone and address required). */
+async function resolveWorkshop(supabase: Sb, sel: string | null, values: Record<string, string>): Promise<{ ws: { id: string; name: string } | null } | { fail: FormState }> {
+  if (!sel) return { ws: null };
+  if (sel === 'new') {
+    const w = newWorkshopSchema.safeParse(values);
+    if (!w.success) return { fail: { fieldErrors: fieldErrors(w.error), values } };
+    const { data, error } = await supabase.from('workshops').insert({ name: w.data.ws_name, phone: w.data.ws_phone, address: w.data.ws_address }).select('id, name').single();
+    if (error) return { fail: error.code === '23505' ? { fieldErrors: { ws_name: 'ورشة بهذا الاسم مسجّلة؛ اخترها من القائمة' }, values } : { error: dbMessage(error), values } };
+    return { ws: data };
+  }
+  const { data } = await supabase.from('workshops').select('id, name').eq('id', sel).maybeSingle();
+  return data ? { ws: data } : { fail: { fieldErrors: { workshop_id: 'الورشة غير موجودة' }, values } };
+}
+
+/** Assign, change or clear the workshop of an existing work order. */
+export async function setOrderWorkshop(_: FormState, fd: FormData): Promise<FormState> {
+  const values = raw(fd);
+  if (!(await isAdmin())) return { error: MAINT_ADMIN, values };
+  const id = values.id ?? '';
+  const sel = values.workshop_id ?? '';
+  if (!UUID_RE.test(id) || !(sel === '' || sel === 'new' || UUID_RE.test(sel))) return { error: 'طلب غير صالح', values };
+  const supabase = await createClient();
+  const w = await resolveWorkshop(supabase, sel || null, values);
+  if ('fail' in w) return w.fail;
+  const { error } = await supabase.from('maintenance_orders').update({ workshop_id: w.ws?.id ?? null, workshop: w.ws?.name ?? null }).eq('id', id);
+  if (error) return { error: dbMessage(error), values };
+  revalidatePath('/', 'layout');
+  return { done: true };
+}
+
+/** Deletes a work order entered by mistake; its workshop stays in the directory. */
+export async function cancelMaintenance(fd: FormData): Promise<void> {
+  if (!(await isAdmin())) redirect(`/maintenance?error=${encodeURIComponent(MAINT_ADMIN)}`);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc('cancel_maintenance', { p_order: String(fd.get('order_id') ?? '') });
+  revalidatePath('/', 'layout');
+  const back = String(fd.get('back') ?? '/maintenance');
+  const to = back.startsWith('/') && !back.startsWith('//') ? back : '/maintenance';
+  if (error) redirect(`${to}?error=${encodeURIComponent(dbMessage(error))}`);
+  redirect(to);
+}
+
 export async function startMaintenance(_: FormState, fd: FormData): Promise<FormState> {
   const values = raw(fd);
   if (!(await isAdmin())) return { error: MAINT_ADMIN, values };
@@ -130,20 +173,9 @@ export async function startMaintenance(_: FormState, fd: FormData): Promise<Form
   const supabase = await createClient();
   const { data: v } = await supabase.from('vehicles').select('status').eq('id', d.vehicle_id).single();
   if (v?.status === 'maintenance') return { error: 'هذه المركبة في الصيانة بالفعل', values };
-  // Workshop: chosen from the directory, or registered here with its phone and address.
-  let ws: { id: string; name: string } | null = null;
-  if (d.workshop_id === 'new') {
-    const w = newWorkshopSchema.safeParse(values);
-    if (!w.success) return { fieldErrors: fieldErrors(w.error), values };
-    const { data: created, error: wErr } = await supabase.from('workshops')
-      .insert({ name: w.data.ws_name, phone: w.data.ws_phone, address: w.data.ws_address }).select('id, name').single();
-    if (wErr) return wErr.code === '23505' ? { fieldErrors: { ws_name: 'ورشة بهذا الاسم مسجّلة؛ اخترها من القائمة' }, values } : { error: dbMessage(wErr), values };
-    ws = created;
-  } else if (d.workshop_id) {
-    const { data: found } = await supabase.from('workshops').select('id, name').eq('id', d.workshop_id).maybeSingle();
-    if (!found) return { fieldErrors: { workshop_id: 'الورشة غير موجودة' }, values };
-    ws = found;
-  }
+  const w = await resolveWorkshop(supabase, d.workshop_id, values);
+  if ('fail' in w) return w.fail;
+  const ws = w.ws;
   const { data: orderId, error } = await supabase.rpc('start_maintenance', {
     p_vehicle: d.vehicle_id, p_kind: d.kind, p_priority: d.priority,
     p_description: d.description, p_workshop: ws?.name ?? null, p_expected: d.expected_date,

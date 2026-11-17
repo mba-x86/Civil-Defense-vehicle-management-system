@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ConfirmButton } from '@/components/ConfirmButton';
 import { Field, FormShell } from '@/components/FormShell';
@@ -10,8 +11,11 @@ type Col = { name: string; label: string; required?: boolean; dir?: 'ltr' | 'rtl
 type Row = { id: string } & Record<string, unknown>;
 
 /** List + add/edit popup (native <dialog>) shared by vehicle types and stations. */
-export function RefManager({ title, singular, icon, cols, rows, counts, countLabel = 'مركبة', error, save, remove }: {
+export function RefManager({ title, singular, icon, cols, rows, counts, countLabel = 'مركبة', error, save, remove, hrefBase, status, deleteWhenUsed, deleteNote }: {
   title: string; singular: string; icon: IconName; cols: Col[]; rows: Row[]; counts: Record<string, number>; countLabel?: string; error?: string;
+  /** Row title links to `${hrefBase}/${id}`. */ hrefBase?: string;
+  /** Optional state badge per row. */ status?: Record<string, { label: string; cls: string }>;
+  /** Rows in use may still be deleted (references are kept as history). */ deleteWhenUsed?: boolean; deleteNote?: string;
   save: (s: FormState, fd: FormData) => Promise<FormState>;
   remove: (fd: FormData) => Promise<void>;
 }) {
@@ -41,14 +45,15 @@ export function RefManager({ title, singular, icon, cols, rows, counts, countLab
               const n = counts[r.id] ?? 0;
               return (
                 <li key={r.id} className="li">
-                  <div className="li-m"><span className="li-t">{String(r.name)}</span>
+                  <div className="li-m">{hrefBase ? <Link href={`${hrefBase}/${r.id}`} className="li-t">{String(r.name)}</Link> : <span className="li-t">{String(r.name)}</span>}
                     <span className="xs">{cols.slice(1).map(c => r[c.name]).filter(Boolean).join(' · ')}</span></div>
+                  {status?.[r.id] && <span className={`badge ${status[r.id].cls}`}>{status[r.id].label}</span>}
                   <span className="badge b-neu">{n} {countLabel}</span>
                   <button type="button" className="btn btn-s btn-sm" onClick={() => open(r)}>تعديل</button>
                   <form action={remove}><input type="hidden" name="id" value={r.id} />
-                    {n > 0
+                    {n > 0 && !deleteWhenUsed
                       ? <span className="btn btn-s btn-sm" aria-disabled="true" title="مرتبط بمركبات">حذف</span>
-                      : <ConfirmButton className="btn btn-s btn-sm" label="حذف" danger title={`حذف «${String(r.name)}»؟`} confirmText="سيُحذف السجل نهائياً." confirmLabel="حذف نهائي" />}
+                      : <ConfirmButton className="btn btn-s btn-sm" label="حذف" danger title={`حذف «${String(r.name)}»؟`} confirmText={n > 0 && deleteNote ? deleteNote : 'سيُحذف السجل نهائياً.'} confirmLabel="حذف نهائي" />}
                   </form>
                 </li>
               );

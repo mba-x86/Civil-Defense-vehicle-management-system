@@ -17,18 +17,18 @@ function In({ name, label, dir, placeholder, type = 'text' }: { name: string; la
 }
 
 /** Pick a workshop from the directory or register a new one; a workshop always carries a phone and an address. */
-export function WorkshopFields({ workshops }: { workshops: Workshop[] }) {
+export function WorkshopFields({ workshops, initial = '', label = 'الورشة' }: { workshops: Workshop[]; initial?: string; label?: string }) {
   const field = useFieldState('workshop_id');
-  const [sel, setSel] = useState(field.value ?? '');
+  const [sel, setSel] = useState(field.value ?? initial);
   const cur = workshops.find(w => w.id === sel);
   return (
     <>
       <div className="fld">
-        <label className="lbl" htmlFor="f-workshop_id">الورشة <span className="xs">(اختياري)</span></label>
+        <label className="lbl" htmlFor="f-workshop_id">{label} <span className="xs">(اختياري)</span></label>
         {/* Submitted through a hidden input: React resets form controls after an action, the state survives. */}
         <input type="hidden" name="workshop_id" value={sel} />
         <select id="f-workshop_id" className="in" value={sel} onChange={e => setSel(e.target.value)}>
-          <option value="">لم تُحدَّد بعد</option>
+          <option value="">بدون ورشة</option>
           {workshops.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
           <option value="new">+ ورشة جديدة…</option>
         </select>
