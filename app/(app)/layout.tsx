@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Badge } from '@/components/Badge';
+import { AlertsMenu } from '@/components/AlertsMenu';
 import { Icon } from '@/components/Icon';
 import { Nav } from '@/components/Nav';
 import { NavToggle } from '@/components/NavToggle';
@@ -14,7 +14,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const [fleet, me, stations] = await Promise.all([getFleet(), getMe(), getStations()]);
   const alerts = groupAlerts(buildAlerts(fleet, todayISO()));
   const unit = me?.role === 'unit_manager' ? stations.find(s => s.id === me.stationId)?.name : null;
-  const critical = alerts.filter(a => a.level === 'expired').length;
   return (
     <div className="app">
       <aside className="sb" id="sidebar">
@@ -30,16 +29,15 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <div className="main">
         <div className="topbar">
           <NavToggle />
-          <span className="mbrand"><img className="brand-logo" src="/logo.png" alt="" width={32} height={35} />{BRAND.title}</span>
-          <span className="grow" />
-          <Link className="btn btn-s" href="/#alerts" aria-label={`مركبات تحتاج انتباه: ${alerts.length}، منها ${critical} حرجة`}>
-            <Icon name="bell" /><span>{alerts.length}</span>
-            {critical > 0 && <Badge cls="b-bad">{critical} حرجة</Badge>}
+          <Link href="/" className="mbrand" aria-label="الرئيسية">
+            <img src="/logo.png" alt="" width={34} height={37} />
+            <span><b>{unit ?? BRAND.title}</b><span>{BRAND.subtitle}</span></span>
           </Link>
-          <form action={signOut} className="logout"><button className="btn btn-s btn-i" type="submit" aria-label="تسجيل الخروج"><Icon name="out" /></button></form>
+          <span className="grow" />
+          <AlertsMenu groups={alerts} />
         </div>
         <main className="content">{children}</main>
-        <TabBar admin={me?.role === 'admin'} />
+        <TabBar admin={me?.role === 'admin'} user={me?.name ?? me?.email ?? ''} role={me ? `${ROLE_LABEL[me.role]}${unit ? ` · ${unit}` : ''}` : ''} />
       </div>
     </div>
   );

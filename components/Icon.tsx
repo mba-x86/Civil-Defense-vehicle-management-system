@@ -5,6 +5,7 @@ const P = {
   layers: 'M12 3l9 5-9 5-9-5zM3 12.5l9 5 9-5M3 16.5l9 5 9-5',
   plus: 'M12 5v14M5 12h14',
   bell: 'M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4',
+  menu: 'M4 7h16M4 12h16M4 17h16',
   chevL: 'M15 6l-6 6 6 6',
   back: 'M9 6l6 6-6 6',
   check: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 12l3 3 5-6',

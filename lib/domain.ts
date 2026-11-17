@@ -113,7 +113,7 @@ export function groupAlerts(alerts: Alert[]): AlertGroup[] {
   const by = new Map<string, AlertGroup>();
   for (const a of alerts) {
     const g = by.get(a.vehicleId) ?? { vehicleId: a.vehicleId, code: a.code, level: a.level, items: [] };
-    const when = a.level === 'expired' ? (a.kind === 'service' ? 'متأخرة' : 'منتهٍ') : a.days === 0 ? 'اليوم' : plural(a.days);
+    const when = a.level === 'expired' ? `${a.kind === 'service' ? 'متأخرة' : 'منتهٍ'}${a.days ? ` منذ ${plural(a.days)}` : ''}` : a.days === 0 ? 'اليوم' : `خلال ${plural(a.days)}`;
     g.items.push({ ...a, short: `${SHORT_LABEL[a.kind]}: ${when}` });
     if (a.level === 'expired') g.level = 'expired';
     by.set(a.vehicleId, g);

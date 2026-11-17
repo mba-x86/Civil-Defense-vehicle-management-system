@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import { Icon, type IconName } from '@/components/Icon';
 
 // Destinations only; «new …» actions live on their pages and in the dashboard header.
-const GROUPS: { title: string; items: { href: string; label: string; icon: IconName; admin?: true }[] }[] = [
+export const GROUPS: { title: string; items: { href: string; label: string; icon: IconName; admin?: true }[] }[] = [
   { title: 'الرئيسية', items: [
     { href: '/', label: 'لوحة التحكم', icon: 'dashboard' },
     { href: '/reports', label: 'التقارير', icon: 'report' },
