@@ -825,3 +825,25 @@ html[data-nav=collapsed] .sb-me { display: none; }
 .ow { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; }
 .ow-n { font-weight: 600; }
 .ow-e { display: inline-flex; align-items: center; gap: 4px; margin-top: 2px; padding: 0; border: 0; background: none; font: inherit; font-size: 12.5px; font-weight: 500; color: var(--primary); cursor: pointer; }
+
+/* ───────── Responsive pass (desktop + phone share one layout system) ───────── */
+@media (max-width: 640px) {
+  /* Chip filters wrap instead of hiding options off-screen */
+  .vp-chips { flex-wrap: wrap; overflow: visible; }
+  /* Page actions: the primary action leads, full width; secondary actions share the next row */
+  .ph .acts { flex-wrap: wrap; }
+  .ph .acts .btn-p { order: -1; flex-basis: 100%; }
+  .ph .acts .btn:not(.btn-p) { flex: 1 1 0; min-width: 0; padding-inline: 8px; }
+  /* Read-only detail lists stay two columns; form grids stay one */
+  dl.dfs.grid-2, dl.dfs.grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; }
+  /* Maintenance card: next step full width, the rest two per row, quiet links at the end */
+  .mc-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .mc-actions > .mc-main { display: contents; }
+  .mc-main > form:first-child .btn, .mc-main form.mc-finish { grid-column: 1 / -1; }
+  .mc-actions > form { display: contents; }
+  .mc-main .btn, .mc-next { width: 100%; }
+  .mc-actions > form .btn, .mc-actions > .mc-nav { width: 100%; justify-content: center; }
+  .mc-nav { margin: 0; }
+  /* Generic list rows with several controls wrap cleanly */
+  .list .li { flex-wrap: wrap; }
+}
