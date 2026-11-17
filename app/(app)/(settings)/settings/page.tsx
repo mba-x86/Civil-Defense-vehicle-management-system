@@ -18,6 +18,8 @@ export default async function SettingsPage() {
       warn: stations.some(s => !managed.has(s.id)) ? `${stations.filter(s => !managed.has(s.id)).length} وحدات بلا مدير` : undefined },
   ];
   return (
+    <>
+    <div className="ph"><div><h1>الإعدادات</h1><p className="sub">البيانات المرجعية والحسابات. متاحة لمدير النظام فقط.</p></div></div>
     <ul className="set-grid">
       {cards.map(c => (
         <li key={c.href}>
@@ -33,5 +35,6 @@ export default async function SettingsPage() {
         </li>
       ))}
     </ul>
+    </>
   );
 }

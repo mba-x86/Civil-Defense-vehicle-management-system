@@ -33,3 +33,12 @@ Numbers use `font-variant-numeric: tabular-nums`; codes and plates are isolated 
 
 ## Banned (reads as generated)
 Gradients as decoration · glow / neon · glassmorphism · dot-grid or noise backgrounds · emoji icons · gradient text · count-up numbers · staggered entrance animations · hover lift (`translateY`) · tinted icon squares on every KPI · radii above 8px · Tailwind default hues (`#1d4ed8`, `#10b981`, `#f59e0b`, `#ef4444`…).
+
+## Mobile rules (UX audit, Nov 2026)
+- **One identity.** The top bar carries logo + name; pages and the dashboard header do not repeat it on phones.
+- **Never clip navigation.** Tab strips become equal-width columns on phones; a strip that needs horizontal scrolling is a bug. Settings is a hub page with back links, not tabs.
+- **Show exceptions, not inventory.** On phones a vehicle card shows code, state, type · unit, and only the documents that need attention; valid dates are omitted.
+- **Problems first.** Dashboard order on phones: status summary → documents/alerts → maintenance → letters → types.
+- **No nested scrolling** on phones; long lists are capped with a link to the full view (the alerts bell, reports).
+- **Progressive disclosure for rare actions:** adding a stage note is behind «+ إضافة ملاحظة».
+- Measured page height at 390px: dashboard 2938 → 2125 px, vehicles 3837 → 2285 px.

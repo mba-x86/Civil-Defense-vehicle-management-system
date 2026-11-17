@@ -2,27 +2,11 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { Icon } from '@/components/Icon';
 
-export const SETTINGS = [
-  { href: '/settings', label: 'نظرة عامة' },
-  { href: '/types', label: 'أنواع المركبات' },
-  { href: '/stations', label: 'الوحدات والمراكز' },
-  { href: '/workshops', label: 'الورشات' },
-  { href: '/users', label: 'المستخدمون والصلاحيات' },
-] as const;
-
-/** One «الإعدادات» destination; its sections are tabs instead of a sidebar category. */
+/** Settings is one hub page; each section links back to it (no tab strip to scroll on phones). */
 export function SettingsTabs() {
   const path = usePathname();
-  return (
-    <div className="set-h">
-      <span className="set-t">الإعدادات</span>
-      <nav className="vtabs set-tabs" aria-label="أقسام الإعدادات">
-        {SETTINGS.map(t => {
-          const on = path === t.href || path.startsWith(t.href + '/');
-          return <Link key={t.href} href={t.href} className={`vtab${on ? ' on' : ''}`} aria-current={on ? 'page' : undefined}>{t.label}</Link>;
-        })}
-      </nav>
-    </div>
-  );
+  if (path === '/settings') return null;
+  return <Link href="/settings" className="set-back"><Icon name="chevron" size={16} />الإعدادات</Link>;
 }

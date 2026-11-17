@@ -43,6 +43,8 @@ export default async function VehiclesPage({ searchParams }: { searchParams: SP 
   const [fleet, types, stations] = await Promise.all([getFleet(), getTypes(), getStations()]);
   const today = todayISO();
   const label = stationLabels(stations.map(s => s.name));
+  // On phones, valid documents are omitted from the card; only what needs attention is shown.
+  const quiet = (iso: string | null) => (['ok', 'none'].includes(docLevel(iso, today).level) ? 'is-quiet' : undefined);
 
   const nq = norm(q);
   const base = fleet.filter(v => (!type || v.type_id === type) && (!station || v.station_id === station)
@@ -107,16 +109,16 @@ export default async function VehiclesPage({ searchParams }: { searchParams: SP 
               <tbody>
                 {shown.map(v => (
                   <tr key={v.id}>
-                    <td data-l="المركبة"><Link href={`/vehicles/${v.id}`} className="code vt-code">{v.code}</Link><span className="dt-sub"><bdi>{v.plate ?? '—'}</bdi>{v.make ? ` · ${v.make}` : ''}{v.year ? ` ${v.year}` : ''}</span></td>
+                    <td data-l="المركبة"><Link href={`/vehicles/${v.id}`} className="code vt-code">{v.code}</Link><span className="dt-sub"><bdi>{v.plate ?? '—'}</bdi>{v.make ? ` · ${v.make}` : ''}{v.year ? ` ${v.year}` : ''}</span><span className="dt-sub m-only">{v.vehicle_types?.name} · {label.get(v.stations?.name ?? '') ?? v.stations?.name}</span></td>
                     <td data-l="النوع">{v.vehicle_types?.name}</td>
                     <td data-l="الوحدة" title={v.stations?.name}>{label.get(v.stations?.name ?? '') ?? v.stations?.name}</td>
                     <td data-l="الحالة">
                       <span className="vst"><Badge cls={STATUS_META[v.status].badge}>{STATUS_META[v.status].label}</Badge>
                         <span className={`vrun ${v.is_running ? 'on' : 'off'}`}>{v.is_running ? 'عاملة' : 'متوقفة'}</span></span>
                     </td>
-                    <td data-l="التأمين"><DocCell iso={v.insurance_expiry} today={today} /></td>
-                    <td data-l="الترخيص"><DocCell iso={v.license_expiry} today={today} /></td>
-                    <td data-l="الصيانة القادمة">{v.status === 'maintenance' ? <span className="dt-none">في الصيانة الآن</span> : <DocCell iso={v.next_service_date} today={today} service />}</td>
+                    <td data-l="التأمين" className={quiet(v.insurance_expiry)}><DocCell iso={v.insurance_expiry} today={today} /></td>
+                    <td data-l="الترخيص" className={quiet(v.license_expiry)}><DocCell iso={v.license_expiry} today={today} /></td>
+                    <td data-l="الصيانة القادمة" className={v.status === 'maintenance' ? 'is-quiet' : quiet(v.next_service_date)}>{v.status === 'maintenance' ? <span className="dt-none">في الصيانة الآن</span> : <DocCell iso={v.next_service_date} today={today} service />}</td>
                     <td className="vt-go"><Link href={`/vehicles/${v.id}`} aria-label={`فتح ${v.code}`}><Icon name="chevron" size={18} /></Link></td>
                   </tr>
                 ))}

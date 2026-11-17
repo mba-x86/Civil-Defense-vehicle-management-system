@@ -97,7 +97,19 @@ export default async function Dashboard() {
           {groups.length === 0 ? (
             <p className="empty-s"><Icon name="check" size={18} />كل الوثائق سارية ولا صيانة دورية مستحقة.</p>
           ) : (
-            <div className="dt-wrap scroll-y">
+            <>
+            <ul className="apop-l m-only">
+              {groups.slice(0, 6).map(g => (
+                <li key={g.vehicleId}>
+                  <Link href={`/vehicles/${g.vehicleId}`} className={`apop-i lv-${g.level}`}>
+                    <bdi className="code">{g.code}</bdi>
+                    <span className="apop-t">{g.items.map(i => <span key={i.kind} className={i.level === 'expired' ? 'dt-bad' : 'dt-warn'}>{i.short}</span>)}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            {groups.length > 6 && <div className="apop-f m-only"><Link href="/reports" className="xs">التقارير</Link><span className="xs">و{groups.length - 6} مركبات أخرى في جرس التنبيهات</span></div>}
+            <div className="dt-wrap scroll-y d-only">
               <table className="dt dt-docs">
                 <thead><tr><th>المركبة</th><th>التأمين</th><th>الترخيص</th><th>الصيانة الدورية</th></tr></thead>
                 <tbody>
@@ -122,6 +134,7 @@ export default async function Dashboard() {
                 </tbody>
               </table>
             </div>
+            </>
           )}
         </section>
 
