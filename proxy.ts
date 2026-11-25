@@ -7,11 +7,13 @@ export async function proxy(request: NextRequest) {
   const token = request.cookies.get(SESSION_COOKIE)?.value;
   const claims = token ? await claimsFor(token) : null;
   const isLogin = request.nextUrl.pathname === '/login';
+  // Behind Caddy or the Cloudflare tunnel the server only sees its internal address; send the browser
+  // back to the address it used (Host / X-Forwarded-* set by the proxy).
   const to = (pathname: string, search = '') => {
-    const url = request.nextUrl.clone();
-    url.pathname = pathname;
-    url.search = search;
-    const r = NextResponse.redirect(url);
+    const h = request.headers;
+    const host = h.get('x-forwarded-host')?.split(',')[0].trim() || h.get('host') || request.nextUrl.host;
+    const proto = h.get('x-forwarded-proto')?.split(',')[0].trim() || request.nextUrl.protocol.replace(':', '');
+    const r = NextResponse.redirect(new URL(pathname + search, `${proto === 'https' ? 'https' : 'http'}://${host}`));
     if (token && !claims) r.cookies.delete(SESSION_COOKIE); // expired or revoked
     return r;
   };

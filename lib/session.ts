@@ -32,7 +32,8 @@ export async function verifyPassword(email: string, password: string): Promise<C
 export async function createSession(userId: string, userAgent: string | null): Promise<string> {
   const token = randomBytes(32).toString('base64url');
   await db()`
-    with s as (insert into auth.sessions (user_id, token_hash, user_agent, not_after)
+    with gone as (delete from auth.sessions where not_after < now()),
+    s as (insert into auth.sessions (user_id, token_hash, user_agent, not_after)
       values (${userId}, ${hash(token)}, ${userAgent?.slice(0, 300) ?? null}, now() + make_interval(days => ${DAYS})))
     update auth.users set last_sign_in_at = now() where id = ${userId}`;
   return token;

@@ -1,0 +1,36 @@
+# HTTPS inside the office with Caddy's own certificate authority.
+# Each device trusts the authority once: http://cdvms-server.local/ca.crt (steps in docs/DEPLOY.md).
+{
+	pki {
+		ca local {
+			name "CDVMS Local CA"
+		}
+	}
+}
+
+# Plain HTTP: only the authority certificate, everything else moves to HTTPS.
+http:// {
+	handle /ca.crt {
+		root * /data/caddy/pki/authorities/local
+		rewrite * /root.crt
+		header Content-Type application/x-x509-ca-cert
+		header Content-Disposition "attachment; filename=cdvms-ca.crt"
+		file_server
+	}
+	handle {
+		redir https://{host}{uri} permanent
+	}
+}
+
+{$SITE_HOSTS:cdvms-server.local, localhost} {
+	tls internal
+	encode zstd gzip
+	request_body {
+		max_size 12MB
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+	reverse_proxy app:3000
+}
