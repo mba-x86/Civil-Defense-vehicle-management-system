@@ -3,9 +3,9 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
-import { getMe } from '@/lib/auth';
+import { getMe, withUser } from '@/lib/auth';
 import { fieldErrors } from '@/lib/schemas';
-import { createClient } from '@/lib/supabase/server';
+import { attempt } from '@/lib/db';
 import type { FormState } from '@/lib/types';
 
 const raw = (fd: FormData) => Object.fromEntries([...fd.entries()].filter(([k, v]) => typeof v === 'string' && !k.startsWith('$ACTION'))) as Record<string, string>;
@@ -38,11 +38,9 @@ export async function saveUser(_: FormState, fd: FormData): Promise<FormState> {
   const p = schema.safeParse(values);
   if (!p.success) return { fieldErrors: fieldErrors(p.error), values };
   if (!id && !p.data.email?.trim()) return { fieldErrors: { email: 'البريد مطلوب' }, values };
-  const supabase = await createClient();
-  const { error } = await supabase.rpc('admin_save_user', {
-    p_id: id, p_email: p.data.email?.trim() || null, p_password: p.data.password || null,
-    p_name: p.data.full_name, p_role: p.data.role, p_station: p.data.role === 'unit_manager' ? p.data.station_id : null,
-  });
+  const station = p.data.role === 'unit_manager' ? p.data.station_id ?? null : null;
+  const { error } = await withUser(tx => attempt(tx, tx => tx`select admin_save_user(${id}::uuid, ${p.data.email?.trim() || null}::text,
+    ${p.data.password || null}::text, ${p.data.full_name}::text, ${p.data.role}::text, ${station}::uuid)`));
   if (error) return rpcError(error.message, values);
   revalidatePath('/users');
   redirect('/users');
@@ -50,8 +48,8 @@ export async function saveUser(_: FormState, fd: FormData): Promise<FormState> {
 
 export async function deleteUser(fd: FormData): Promise<void> {
   const id = String(fd.get('id') ?? '');
-  const supabase = await createClient();
-  const { error } = await supabase.rpc('admin_delete_user', { p_id: id });
+  if (!z.uuid().safeParse(id).success) redirect('/users');
+  const { error } = await withUser(tx => attempt(tx, tx => tx`select admin_delete_user(${id}::uuid)`));
   if (error) redirect(`/users?error=${encodeURIComponent((RPC_ERR[error.message] ?? ['تعذّر حذف الحساب'])[0])}`);
   revalidatePath('/users');
   redirect('/users');

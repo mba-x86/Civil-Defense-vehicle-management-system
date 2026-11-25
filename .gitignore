@@ -4,3 +4,9 @@ node_modules
 !.env.example
 *.tsbuildinfo
 next-env.d.ts
+
+# Self-hosted runtime data
+/data/
+/backups/
+/storage/
+.env

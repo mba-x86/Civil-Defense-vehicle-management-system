@@ -2,8 +2,12 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { createClient } from '@/lib/supabase/server';
-import { getMe, roleOf } from '@/lib/auth';
+import { cookies, headers } from 'next/headers';
+import { getMe, roleOf, withUser } from '@/lib/auth';
+import { attempt, type Tx } from '@/lib/db';
+import { objectSize, removeObjects } from '@/lib/files';
+import { fileSig } from '@/lib/queries';
+import { SESSION_COOKIE, cookieOptions, createSession, destroySession, verifyPassword } from '@/lib/session';
 import { ALLOWED_MIME, MAX_FILE, MAX_FILES, fieldErrors, finishSchema, letterSchema, parseFiles, newWorkshopSchema, refSchemas, sendSchema, vehicleSchema } from '@/lib/schemas';
 import type { FormState } from '@/lib/types';
 
@@ -16,7 +20,7 @@ function raw(fd: FormData): Record<string, string> {
   return out;
 }
 
-/** Maps Postgres/PostgREST errors to messages a station officer can act on. */
+/** Maps Postgres errors to messages a station officer can act on. */
 function dbMessage(error: { code?: string; message: string }): string {
   switch (error.code) {
     case '23505':
@@ -31,22 +35,24 @@ function dbMessage(error: { code?: string; message: string }): string {
 }
 
 export async function signIn(_: FormState, fd: FormData): Promise<FormState> {
-  const email = String(fd.get('email') ?? '').trim();
-  const password = String(fd.get('password') ?? '');
+  const email = String(fd.get('email') ?? '').trim().slice(0, 200);
+  const password = String(fd.get('password') ?? '').slice(0, 200);
   if (!email || !password) return { error: 'أدخل البريد وكلمة المرور', values: { email } };
-  const supabase = await createClient();
-  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-  if (error) return { error: 'بيانات الدخول غير صحيحة', values: { email } };
-  if (!roleOf(data.user?.app_metadata)) {
-    await supabase.auth.signOut();
-    return { error: 'هذا الحساب غير مفعّل. تواصل مع مدير النظام.', values: { email } };
+  const claims = await verifyPassword(email, password);
+  if (!claims) {
+    await new Promise(r => setTimeout(r, 400)); // slows down password guessing
+    return { error: 'بيانات الدخول غير صحيحة', values: { email } };
   }
+  if (!roleOf(claims.app_metadata)) return { error: 'هذا الحساب غير مفعّل. تواصل مع مدير النظام.', values: { email } };
+  const token = await createSession(claims.sub, (await headers()).get('user-agent'));
+  (await cookies()).set(SESSION_COOKIE, token, cookieOptions());
   redirect('/');
 }
 
 export async function signOut() {
-  const supabase = await createClient();
-  await supabase.auth.signOut();
+  const jar = await cookies();
+  await destroySession(jar.get(SESSION_COOKIE)?.value);
+  jar.delete(SESSION_COOKIE);
   redirect('/login');
 }
 
@@ -58,11 +64,11 @@ export async function saveRef(table: string, _: FormState, fd: FormData): Promis
   const parsed = refSchemas[t].safeParse(values);
   if (!parsed.success) return { fieldErrors: fieldErrors(parsed.error), values };
   const id = values.id;
-  const supabase = await createClient();
-  const payload: Record<string, unknown> = parsed.data; // validated by the table's own schema above
-  const { error } = id
-    ? await supabase.from(t).update(payload as never).eq('id', id)
-    : await supabase.from(t).insert(payload as never);
+  if (id && !UUID_RE.test(id)) return { error: 'طلب غير صالح', values };
+  const payload = parsed.data as Record<string, unknown>; // validated by the table's own schema above
+  const { error } = await withUser(tx => attempt(tx, tx => id
+    ? tx`update ${tx(t)} set ${tx(payload)} where id = ${id}`
+    : tx`insert into ${tx(t)} ${tx(payload)}`));
   if (error) return { error: dbMessage(error), values };
   revalidatePath(REF_PATH[t]);
   return { done: true };
@@ -73,8 +79,8 @@ export async function deleteRef(table: string, fd: FormData): Promise<void> {
   if ((await getMe())?.role !== 'admin') return;
   const t = table as RefTable;
   const id = String(fd.get('id') ?? '');
-  const supabase = await createClient();
-  const { error } = await supabase.from(t).delete().eq('id', id);
+  if (!UUID_RE.test(id)) redirect(REF_PATH[t]);
+  const { error } = await withUser(tx => attempt(tx, tx => tx`delete from ${tx(t)} where id = ${id}`));
   if (error) redirect(`${REF_PATH[t]}?error=${encodeURIComponent(dbMessage(error))}`);
   revalidatePath(REF_PATH[t]);
   redirect(REF_PATH[t]);
@@ -88,32 +94,37 @@ export async function saveVehicle(_: FormState, fd: FormData): Promise<FormState
   if (me.role === 'unit_manager') values.station_id = me.stationId!;
   const parsed = vehicleSchema.safeParse(values);
   if (!parsed.success) return { fieldErrors: fieldErrors(parsed.error), values };
-  const supabase = await createClient();
   const id = values.id;
-  let savedId = id;
-  if (id) {
-    const { data: current } = await supabase.from('vehicles').select('status').eq('id', id).single();
-    // Status is owned by the maintenance workflow while a vehicle is in the workshop.
-    // Outside maintenance the running flag follows the status (ready = running, out of service = stopped).
-    const patch = current?.status === 'maintenance'
-      ? { ...parsed.data, status: 'maintenance' as const }
-      : { ...parsed.data, is_running: parsed.data.status === 'ready' };
-    const { error } = await supabase.from('vehicles').update(patch).eq('id', id);
-    if (error) return { error: dbMessage(error), values };
-  } else {
-    const { data, error } = await supabase.from('vehicles').insert({ ...parsed.data, is_running: parsed.data.status === 'ready' }).select('id').single();
-    if (error) return { error: dbMessage(error), values };
-    savedId = data.id;
-  }
+  if (id && !UUID_RE.test(id)) return { error: 'طلب غير صالح', values };
+  const res = await withUser(async tx => {
+    if (id) {
+      const [current] = await tx<{ status: string }[]>`select status from vehicles where id = ${id}`;
+      // Status is owned by the maintenance workflow while a vehicle is in the workshop.
+      // Outside maintenance the running flag follows the status (ready = running, out of service = stopped).
+      const patch = current?.status === 'maintenance'
+        ? { ...parsed.data, status: 'maintenance' as const }
+        : { ...parsed.data, is_running: parsed.data.status === 'ready' };
+      const r = await attempt(tx, tx => tx`update vehicles set ${tx(patch)} where id = ${id}`);
+      return r.error ? { error: r.error } : { id };
+    }
+    const r = await attempt(tx, tx => tx<{ id: string }[]>`insert into vehicles ${tx({ ...parsed.data, is_running: parsed.data.status === 'ready' })} returning id`);
+    return r.error ? { error: r.error } : { id: r.data[0].id };
+  });
+  if ('error' in res) return { error: dbMessage(res.error!), values };
   revalidatePath('/', 'layout');
-  redirect(`/vehicles/${savedId}`);
+  redirect(`/vehicles/${res.id}`);
 }
 
 export async function deleteVehicle(fd: FormData): Promise<void> {
   const id = String(fd.get('id') ?? '');
-  const supabase = await createClient();
-  const { error } = await supabase.from('vehicles').delete().eq('id', id);
-  if (error) redirect(`/vehicles/${id}?error=${encodeURIComponent(dbMessage(error))}`);
+  if (!UUID_RE.test(id)) redirect('/vehicles');
+  const files = await withUser(async tx => {
+    const paths = await tx<{ path: string }[]>`select f.path from letter_files f join letters l on l.id = f.letter_id where l.vehicle_id = ${id}`;
+    const r = await attempt(tx, tx => tx`delete from vehicles where id = ${id}`);
+    return r.error ? { error: r.error } : { paths: paths.map(p => p.path) };
+  });
+  if ('error' in files) redirect(`/vehicles/${id}?error=${encodeURIComponent(dbMessage(files.error!))}`);
+  await removeObjects(files.paths);
   revalidatePath('/', 'layout');
   redirect('/vehicles');
 }
@@ -121,19 +132,18 @@ export async function deleteVehicle(fd: FormData): Promise<void> {
 const MAINT_ADMIN = 'إرسال المركبات للصيانة وإدارة أوامرها من صلاحية مدير النظام';
 const isAdmin = async () => (await getMe())?.role === 'admin';
 
-type Sb = Awaited<ReturnType<typeof createClient>>;
 /** Workshop for an order: '' none, a directory id, or 'new' (registered here; phone and address required). */
-async function resolveWorkshop(supabase: Sb, sel: string | null, values: Record<string, string>): Promise<{ ws: { id: string; name: string } | null } | { fail: FormState }> {
+async function resolveWorkshop(tx: Tx, sel: string | null, values: Record<string, string>): Promise<{ ws: { id: string; name: string } | null } | { fail: FormState }> {
   if (!sel) return { ws: null };
   if (sel === 'new') {
     const w = newWorkshopSchema.safeParse(values);
     if (!w.success) return { fail: { fieldErrors: fieldErrors(w.error), values } };
-    const { data, error } = await supabase.from('workshops').insert({ name: w.data.ws_name, phone: w.data.ws_phone, address: w.data.ws_address }).select('id, name').single();
-    if (error) return { fail: error.code === '23505' ? { fieldErrors: { ws_name: 'ورشة بهذا الاسم مسجّلة؛ اخترها من القائمة' }, values } : { error: dbMessage(error), values } };
-    return { ws: data };
+    const r = await attempt(tx, tx => tx<{ id: string; name: string }[]>`insert into workshops (name, phone, address) values (${w.data.ws_name}, ${w.data.ws_phone}, ${w.data.ws_address}) returning id, name`);
+    if (r.error) return { fail: r.error.code === '23505' ? { fieldErrors: { ws_name: 'ورشة بهذا الاسم مسجّلة؛ اخترها من القائمة' }, values } : { error: dbMessage(r.error), values } };
+    return { ws: r.data[0] };
   }
-  const { data } = await supabase.from('workshops').select('id, name').eq('id', sel).maybeSingle();
-  return data ? { ws: data } : { fail: { fieldErrors: { workshop_id: 'الورشة غير موجودة' }, values } };
+  const [ws] = await tx<{ id: string; name: string }[]>`select id, name from workshops where id = ${sel}`;
+  return ws ? { ws } : { fail: { fieldErrors: { workshop_id: 'الورشة غير موجودة' }, values } };
 }
 
 /** Assign, change or clear the workshop of an existing work order. */
@@ -143,23 +153,31 @@ export async function setOrderWorkshop(_: FormState, fd: FormData): Promise<Form
   const id = values.id ?? '';
   const sel = values.workshop_id ?? '';
   if (!UUID_RE.test(id) || !(sel === '' || sel === 'new' || UUID_RE.test(sel))) return { error: 'طلب غير صالح', values };
-  const supabase = await createClient();
-  const w = await resolveWorkshop(supabase, sel || null, values);
-  if ('fail' in w) return w.fail;
-  const { error } = await supabase.from('maintenance_orders').update({ workshop_id: w.ws?.id ?? null, workshop: w.ws?.name ?? null }).eq('id', id);
-  if (error) return { error: dbMessage(error), values };
+  const out = await withUser(async (tx): Promise<FormState | null> => {
+    const w = await resolveWorkshop(tx, sel || null, values);
+    if ('fail' in w) return w.fail;
+    const r = await attempt(tx, tx => tx`update maintenance_orders set workshop_id = ${w.ws?.id ?? null}, workshop = ${w.ws?.name ?? null} where id = ${id}`);
+    return r.error ? { error: dbMessage(r.error), values } : null;
+  });
+  if (out) return out;
   revalidatePath('/', 'layout');
   return { done: true };
 }
 
+const backTo = (fd: FormData) => {
+  const back = String(fd.get('back') ?? '/maintenance');
+  return back.startsWith('/') && !back.startsWith('//') ? back : '/maintenance';
+};
+
 /** Deletes a work order entered by mistake; its workshop stays in the directory. */
 export async function cancelMaintenance(fd: FormData): Promise<void> {
   if (!(await isAdmin())) redirect(`/maintenance?error=${encodeURIComponent(MAINT_ADMIN)}`);
-  const supabase = await createClient();
-  const { error } = await supabase.rpc('cancel_maintenance', { p_order: String(fd.get('order_id') ?? '') });
+  const order = String(fd.get('order_id') ?? '');
+  const { error } = UUID_RE.test(order)
+    ? await withUser(tx => attempt(tx, tx => tx`select cancel_maintenance(${order}::uuid)`))
+    : { error: { code: 'P0002', message: '' } };
   revalidatePath('/', 'layout');
-  const back = String(fd.get('back') ?? '/maintenance');
-  const to = back.startsWith('/') && !back.startsWith('//') ? back : '/maintenance';
+  const to = backTo(fd);
   if (error) redirect(`${to}?error=${encodeURIComponent(dbMessage(error))}`);
   redirect(to);
 }
@@ -170,51 +188,60 @@ export async function startMaintenance(_: FormState, fd: FormData): Promise<Form
   const parsed = sendSchema.safeParse(values);
   if (!parsed.success) return { fieldErrors: fieldErrors(parsed.error), values };
   const d = parsed.data;
-  const supabase = await createClient();
-  const { data: v } = await supabase.from('vehicles').select('status').eq('id', d.vehicle_id).single();
-  if (v?.status === 'maintenance') return { error: 'هذه المركبة في الصيانة بالفعل', values };
-  const w = await resolveWorkshop(supabase, d.workshop_id, values);
-  if ('fail' in w) return w.fail;
-  const ws = w.ws;
-  const { data: orderId, error } = await supabase.rpc('start_maintenance', {
-    p_vehicle: d.vehicle_id, p_kind: d.kind, p_priority: d.priority,
-    p_description: d.description, p_workshop: ws?.name ?? null, p_expected: d.expected_date,
-    p_running: d.running === 'yes', p_letter: d.letter_id,
+  const out = await withUser(async (tx): Promise<FormState | null> => {
+    const [v] = await tx<{ status: string }[]>`select status from vehicles where id = ${d.vehicle_id}`;
+    if (v?.status === 'maintenance') return { error: 'هذه المركبة في الصيانة بالفعل', values };
+    const w = await resolveWorkshop(tx, d.workshop_id, values);
+    if ('fail' in w) return w.fail;
+    const ws = w.ws;
+    const r = await attempt(tx, tx => tx<{ id: string }[]>`select start_maintenance(
+      ${d.vehicle_id}::uuid, ${d.kind}::maintenance_kind, ${d.priority}::maintenance_priority, ${d.description}::text,
+      ${ws?.name ?? null}::text, ${d.expected_date}::date, ${d.running === 'yes'}::boolean, ${d.letter_id}::uuid) as id`);
+    if (r.error) return { error: dbMessage(r.error), values };
+    if (ws) await tx`update maintenance_orders set workshop_id = ${ws.id} where id = ${r.data[0].id}`;
+    return null;
   });
-  if (error) return { error: dbMessage(error), values };
-  if (ws) await supabase.from('maintenance_orders').update({ workshop_id: ws.id }).eq('id', orderId as string);
+  if (out) return out;
   revalidatePath('/', 'layout');
   redirect('/maintenance');
 }
 
-async function run(rpc: 'set_maintenance_stage' | 'finish_maintenance' | 'reopen_maintenance' | 'set_maintenance_running', args: Record<string, unknown>) {
+type Rpc = (tx: Tx) => Promise<unknown>;
+async function run(call: Rpc) {
   if (!(await isAdmin())) redirect(`/maintenance?error=${encodeURIComponent(MAINT_ADMIN)}`);
-  const supabase = await createClient();
-  const { error } = await supabase.rpc(rpc, args as never);
+  const { error } = await withUser(tx => attempt(tx, tx => call(tx)));
   revalidatePath('/', 'layout');
   if (error) redirect(`/maintenance?error=${encodeURIComponent(dbMessage(error))}`);
   redirect('/maintenance');
 }
 
+const orderId = (fd: FormData) => {
+  const id = String(fd.get('order_id') ?? '');
+  if (!UUID_RE.test(id)) redirect('/maintenance');
+  return id;
+};
+
 export async function setStage(fd: FormData): Promise<void> {
   const stage = Number(fd.get('stage'));
-  const id = String(fd.get('order_id') ?? '');
+  const id = orderId(fd);
   if (!Number.isInteger(stage) || stage < 1 || stage > 5) redirect('/maintenance');
-  await run('set_maintenance_stage', { p_order: id, p_stage: stage });
+  await run(tx => tx`select set_maintenance_stage(${id}::uuid, ${stage}::smallint)`);
 }
 
 export async function finishMaintenance(fd: FormData): Promise<void> {
   const parsed = finishSchema.safeParse(raw(fd));
   if (!parsed.success) redirect(`/maintenance?error=${encodeURIComponent('تاريخ الصيانة القادمة غير صالح')}`);
-  await run('finish_maintenance', { p_order: parsed.data.order_id, p_next_service: parsed.data.next_service });
+  await run(tx => tx`select finish_maintenance(${parsed.data.order_id}::uuid, ${parsed.data.next_service}::date)`);
 }
 
 export async function reopenMaintenance(fd: FormData): Promise<void> {
-  await run('reopen_maintenance', { p_order: String(fd.get('order_id') ?? '') });
+  const id = orderId(fd);
+  await run(tx => tx`select reopen_maintenance(${id}::uuid)`);
 }
 
 export async function setRunning(fd: FormData): Promise<void> {
-  await run('set_maintenance_running', { p_order: String(fd.get('order_id') ?? ''), p_running: fd.get('running') === 'yes' });
+  const id = orderId(fd);
+  await run(tx => tx`select set_maintenance_running(${id}::uuid, ${fd.get('running') === 'yes'}::boolean)`);
 }
 
 // ───────── Letters ─────────
@@ -222,7 +249,7 @@ export async function setRunning(fd: FormData): Promise<void> {
 const EXT: Record<string, string> = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Issues one-time signed upload tokens so the browser uploads straight to Storage (Vercel caps request bodies at 4.5 MB). */
+/** Issues short-lived upload tokens; the browser then PUTs each file to /api/files/<path>. */
 export async function signUploads(letterId: string, files: { name: string; type: string; size: number }[]):
   Promise<{ items: { path: string; token: string }[] } | { error: string }> {
   if (!UUID_RE.test(letterId) || files.length === 0 || files.length > MAX_FILES) return { error: 'طلب غير صالح' };
@@ -230,22 +257,27 @@ export async function signUploads(letterId: string, files: { name: string; type:
     if (!(ALLOWED_MIME as readonly string[]).includes(f.type)) return { error: `«${f.name}»: النوع غير مدعوم (PDF أو صورة فقط)` };
     if (f.size > MAX_FILE) return { error: `«${f.name}»: الحجم أكبر من 10 ميغابايت` };
   }
-  const supabase = await createClient();
-  const items: { path: string; token: string }[] = [];
-  for (const f of files) {
+  // Letters and their files are managed by the system admin only (migration 0012).
+  if (!(await isAdmin())) return { error: 'هذا الإجراء لمدير النظام فقط' };
+  const exp = Math.floor(Date.now() / 1000) + 900;
+  const items = files.map(f => {
     const path = `${letterId}/${crypto.randomUUID()}.${EXT[f.type]}`;
-    const { data, error } = await supabase.storage.from('letters').createSignedUploadUrl(path);
-    if (error || !data) return { error: 'تعذّر تجهيز رفع الملف، أعد المحاولة' };
-    items.push({ path, token: data.token });
-  }
+    return { path, token: `${exp}.${fileSig('put', path, exp)}` };
+  });
   return { items };
 }
 
-async function insertFiles(letterId: string, files: NonNullable<ReturnType<typeof parseFiles>>) {
+/** Links uploaded files to a letter, trusting only what is on disk for the size. */
+async function insertFiles(tx: Tx, letterId: string, files: NonNullable<ReturnType<typeof parseFiles>>) {
   if (files.length === 0) return null;
-  const supabase = await createClient();
-  const { error } = await supabase.from('letter_files').insert(files.map(f => ({ letter_id: letterId, kind: 'letter' as const, ...f })));
-  return error;
+  const rows: { letter_id: string; kind: string; path: string; name: string; size: number; mime: string }[] = [];
+  for (const f of files) {
+    const size = await objectSize(f.path);
+    if (size === null) return { code: 'P0002', message: 'missing_file' };
+    rows.push({ letter_id: letterId, kind: 'letter', path: f.path, name: f.name, size, mime: f.mime });
+  }
+  const r = await attempt(tx, tx => tx`insert into letter_files ${tx(rows)}`);
+  return r.error;
 }
 
 const BUSY = 'انتظر حتى يكتمل رفع الملفات ثم أعد المحاولة';
@@ -259,31 +291,34 @@ export async function saveLetter(_: FormState, fd: FormData): Promise<FormState>
   if (!parsed.success) return { fieldErrors: fieldErrors(parsed.error), values };
   const files = parseFiles(values.files, id);
   if (files === null) return { error: 'تعذّر قراءة الملفات المرفوعة، أعد رفعها', values };
-  const supabase = await createClient();
   const { kind, ...d } = parsed.data;
   const direction = kind === 'out' ? 'out' as const : 'in' as const;
-  const { data: existing } = await supabase.from('letters').select('id, direction, vehicle_id').eq('id', id).maybeSingle();
-  // A reply inherits the vehicle of the outgoing letter it answers.
-  const replyTo = kind === 'reply' ? d.reply_to : null;
-  let vehicleId = d.vehicle_id;
-  if (replyTo) {
-    const { data: parent } = await supabase.from('letters').select('id, vehicle_id, direction').eq('id', replyTo).maybeSingle();
-    if (!parent || parent.direction !== 'out' || parent.id === id) return { fieldErrors: { reply_to: 'الكتاب الصادر المختار غير صالح' }, values };
-    vehicleId = parent.vehicle_id;
-  }
-  if (existing?.direction === 'out' && direction === 'in') {
-    const { count } = await supabase.from('letters').select('id', { count: 'exact', head: true }).eq('reply_to', id);
-    if (count) return { error: 'لا يمكن تحويل كتاب صادر له ردود إلى وارد؛ احذف الردود أو انقلها أولاً', values };
-  }
-  // Incoming letters are «received»; an outgoing one is pending until a reply is linked (the database keeps that in sync).
-  const state = direction === 'in' ? { status: 'received' as const } : existing?.direction === 'in' ? { status: 'pending' as const } : {};
-  const payload = { ...d, direction, vehicle_id: vehicleId, reply_to: replyTo, ...state };
-  const { error } = existing
-    ? await supabase.from('letters').update(payload).eq('id', id)
-    : await supabase.from('letters').insert({ id, ...payload });
-  if (error) return { error: dbMessage(error), values };
-  if (existing && direction === 'out' && existing.vehicle_id !== vehicleId) await supabase.from('letters').update({ vehicle_id: vehicleId }).eq('reply_to', id);
-  const fileErr = await insertFiles(id, files);
+  const out = await withUser(async (tx): Promise<FormState | null> => {
+    const [existing] = await tx<{ id: string; direction: string; vehicle_id: string }[]>`select id, direction, vehicle_id from letters where id = ${id}`;
+    // A reply inherits the vehicle of the outgoing letter it answers.
+    const replyTo = kind === 'reply' ? d.reply_to : null;
+    let vehicleId = d.vehicle_id;
+    if (replyTo) {
+      const [parent] = await tx<{ id: string; vehicle_id: string; direction: string }[]>`select id, vehicle_id, direction from letters where id = ${replyTo}`;
+      if (!parent || parent.direction !== 'out' || parent.id === id) return { fieldErrors: { reply_to: 'الكتاب الصادر المختار غير صالح' }, values };
+      vehicleId = parent.vehicle_id;
+    }
+    if (existing?.direction === 'out' && direction === 'in') {
+      const [{ n }] = await tx<{ n: number }[]>`select count(*)::int as n from letters where reply_to = ${id}`;
+      if (n) return { error: 'لا يمكن تحويل كتاب صادر له ردود إلى وارد؛ احذف الردود أو انقلها أولاً', values };
+    }
+    // Incoming letters are «received»; an outgoing one is pending until a reply is linked (the database keeps that in sync).
+    const state = direction === 'in' ? { status: 'received' as const } : existing?.direction === 'in' ? { status: 'pending' as const } : {};
+    const payload = { ...d, direction, vehicle_id: vehicleId, reply_to: replyTo, ...state };
+    const r = await attempt(tx, tx => existing
+      ? tx`update letters set ${tx(payload)} where id = ${id}`
+      : tx`insert into letters ${tx({ id, ...payload })}`);
+    if (r.error) return { error: dbMessage(r.error), values };
+    if (existing && direction === 'out' && existing.vehicle_id !== vehicleId) await tx`update letters set vehicle_id = ${vehicleId} where reply_to = ${id}`;
+    return null;
+  });
+  if (out) return out;
+  const fileErr = await withUser(tx => insertFiles(tx, id, files));
   if (fileErr) return { error: 'حُفظ الكتاب لكن تعذّر ربط الملفات، أضفها من صفحة الكتاب', values };
   revalidatePath('/', 'layout');
   redirect(`/letters/${id}`);
@@ -296,7 +331,7 @@ export async function addLetterFiles(_: FormState, fd: FormData): Promise<FormSt
   if (values.uploading === '1') return { error: BUSY };
   const files = parseFiles(values.files, id);
   if (files === null || files.length === 0) return { error: files === null ? 'تعذّر قراءة الملفات المرفوعة، أعد رفعها' : 'اختر ملفاً أولاً' };
-  const err = await insertFiles(id, files);
+  const err = await withUser(tx => insertFiles(tx, id, files));
   if (err) return { error: 'تعذّر ربط الملفات، أعد المحاولة' };
   revalidatePath(`/letters/${id}`);
   return { done: true };
@@ -305,23 +340,23 @@ export async function addLetterFiles(_: FormState, fd: FormData): Promise<FormSt
 export async function deleteLetterFile(fd: FormData): Promise<void> {
   const fileId = String(fd.get('file_id') ?? '');
   const letterId = String(fd.get('letter_id') ?? '');
-  const supabase = await createClient();
-  const { data: f } = await supabase.from('letter_files').select('path').eq('id', fileId).eq('letter_id', letterId).maybeSingle();
-  if (f) {
-    await supabase.storage.from('letters').remove([f.path]);
-    await supabase.from('letter_files').delete().eq('id', fileId);
-  }
+  if (!UUID_RE.test(fileId) || !UUID_RE.test(letterId)) redirect('/letters');
+  const gone = await withUser(tx => tx<{ path: string }[]>`delete from letter_files where id = ${fileId} and letter_id = ${letterId} returning path`);
+  await removeObjects(gone.map(f => f.path));
   revalidatePath(`/letters/${letterId}`);
   redirect(`/letters/${letterId}`);
 }
 
 export async function deleteLetter(fd: FormData): Promise<void> {
   const id = String(fd.get('id') ?? '');
-  const supabase = await createClient();
-  const { data: files } = await supabase.from('letter_files').select('path').eq('letter_id', id);
-  const { error } = await supabase.from('letters').delete().eq('id', id);
-  if (error) redirect(`/letters/${id}?error=${encodeURIComponent(dbMessage(error))}`);
-  if (files?.length) await supabase.storage.from('letters').remove(files.map(f => f.path));
+  if (!UUID_RE.test(id)) redirect('/letters');
+  const res = await withUser(async tx => {
+    const files = await tx<{ path: string }[]>`select path from letter_files where letter_id = ${id}`;
+    const r = await attempt(tx, tx => tx`delete from letters where id = ${id}`);
+    return r.error ? { error: r.error } : { paths: files.map(f => f.path) };
+  });
+  if ('error' in res) redirect(`/letters/${id}?error=${encodeURIComponent(dbMessage(res.error!))}`);
+  await removeObjects(res.paths);
   revalidatePath('/', 'layout');
   redirect('/letters');
 }
@@ -334,10 +369,9 @@ export async function addStageNote(fd: FormData): Promise<void> {
   const id = String(fd.get('order_id') ?? '');
   const note = String(fd.get('note') ?? '').trim().slice(0, 1000);
   if (!UUID_RE.test(id) || !note) return;
-  const supabase = await createClient();
-  const { data: o } = await supabase.from('maintenance_orders').select('stage').eq('id', id).is('finished_at', null).maybeSingle();
-  if (!o) return;
-  await supabase.from('maintenance_stage_notes').insert({ order_id: id, stage: o.stage, note });
+  await withUser(tx => tx`
+    insert into maintenance_stage_notes (order_id, stage, note)
+    select id, stage, ${note} from maintenance_orders where id = ${id} and finished_at is null`);
   revalidatePath('/', 'layout');
 }
 
@@ -345,7 +379,6 @@ export async function deleteStageNote(fd: FormData): Promise<void> {
   if (!(await isAdmin())) return;
   const id = String(fd.get('note_id') ?? '');
   if (!UUID_RE.test(id)) return;
-  const supabase = await createClient();
-  await supabase.from('maintenance_stage_notes').delete().eq('id', id);
+  await withUser(tx => tx`delete from maintenance_stage_notes where id = ${id}`);
   revalidatePath('/', 'layout');
 }

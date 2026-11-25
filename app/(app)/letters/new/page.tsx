@@ -1,7 +1,6 @@
 import Link from 'next/link';
 import { LetterForm } from '@/components/letters/LetterForm';
 import type { PickVehicle } from '@/components/VehiclePicker';
-import { SUPABASE_KEY, SUPABASE_URL } from '@/lib/env';
 import { todayISO } from '@/lib/domain';
 import { getFleet, getLetter, getOutLetters } from '@/lib/queries';
 
@@ -22,7 +21,7 @@ export default async function NewLetter({ searchParams }: { searchParams: Promis
         {fleet.length === 0
           ? <div className="callout c-warn"><div><h3>لا توجد مركبات</h3><p className="sub">أضف مركبة أولاً. <Link href="/vehicles/new">إضافة مركبة</Link></p></div></div>
           : <LetterForm id={crypto.randomUUID()} vehicles={picks} outLetters={outLetters} initialVehicle={answering?.vehicle_id ?? vehicle} initialKind={answering || dir === 'reply' ? 'reply' : dir === 'in' ? 'in' : 'out'} initialReplyTo={answering?.id}
-            prefill={answering ? { recipient: answering.recipient } : undefined} today={todayISO()} supabaseUrl={SUPABASE_URL()} supabaseKey={SUPABASE_KEY()} />}
+            prefill={answering ? { recipient: answering.recipient } : undefined} today={todayISO()} />}
       </div>
     </>
   );

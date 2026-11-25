@@ -3,8 +3,7 @@ import { Badge } from '@/components/Badge';
 import { ConfirmButton } from '@/components/ConfirmButton';
 import { Icon } from '@/components/Icon';
 import { ROLE_LABEL, requireAdmin, roleOf } from '@/lib/auth';
-import { createClient } from '@/lib/supabase/server';
-import { getStations } from '@/lib/queries';
+import { getStations, listUsers } from '@/lib/queries';
 import { deleteUser } from '@/lib/userActions';
 import { formatDate } from '@/lib/domain';
 
@@ -13,12 +12,9 @@ export const metadata = { title: 'المستخدمون والصلاحيات' };
 export default async function UsersPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const me = await requireAdmin();
   const { error } = await searchParams;
-  const supabase = await createClient();
-  const [stations, res] = await Promise.all([getStations(), supabase.rpc('admin_list_users')]);
-  if (res.error) throw new Error(`users: ${res.error.message}`);
+  const [stations, list] = await Promise.all([getStations(), listUsers()]);
   const sname = new Map(stations.map(s => [s.id, s.name]));
-  type Row = { id: string; email: string; full_name: string | null; role: string | null; station_id: string | null; last_sign_in_at: string | null };
-  const users = ((res.data ?? []) as Row[]).map(u => ({ u, r: roleOf({ role: u.role, station_id: u.station_id }) }))
+  const users = list.map(u => ({ u, r: roleOf({ role: u.role, station_id: u.station_id }) }))
     .sort((a, b) => (a.r?.role === 'admin' ? 0 : 1) - (b.r?.role === 'admin' ? 0 : 1) || (sname.get(a.r?.stationId ?? '') ?? '').localeCompare(sname.get(b.r?.stationId ?? '') ?? '', 'ar'));
   const managed = new Set(users.filter(x => x.r?.role === 'unit_manager').map(x => x.r!.stationId));
   const uncovered = stations.filter(s => !managed.has(s.id));

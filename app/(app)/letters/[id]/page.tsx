@@ -8,7 +8,6 @@ import { DetailField } from '@/components/DetailField';
 import { AddFiles } from '@/components/letters/AddFiles';
 import { FileList } from '@/components/letters/FileList';
 import { deleteLetter } from '@/lib/actions';
-import { SUPABASE_KEY, SUPABASE_URL } from '@/lib/env';
 import { KIND_META, LETTER_META, letterKind, daysSince, formatDate, plural, todayISO } from '@/lib/domain';
 import { getLetter, signedUrls } from '@/lib/queries';
 import { getMe } from '@/lib/auth';
@@ -29,7 +28,6 @@ export default async function LetterPage({ params, searchParams }: { params: Pro
   const incoming = kind !== 'out';
   const root = kind === 'out' ? l : l.parent;
   const order = l.maintenance_orders[0];
-  const url = SUPABASE_URL(), key = SUPABASE_KEY();
   const wait = l.status === 'pending' ? daysSince(l.letter_date, today) : null;
   return (
     <>
@@ -80,7 +78,7 @@ export default async function LetterPage({ params, searchParams }: { params: Pro
           </dl>
           {l.notes && <div className="pad"><h3 className="mc-lbl">ملاحظات</h3><ClampText text={l.notes} lines={4} /></div>}
           <div className="pad"><h3 className="mc-lbl">صورة الكتاب</h3><FileList files={l.letter_files} urls={urls} letterId={l.id} /></div>
-          <details className="pad more"><summary>إضافة ملفات للكتاب</summary><AddFiles id={l.id} supabaseUrl={url} supabaseKey={key} /></details>
+          <details className="pad more"><summary>إضافة ملفات للكتاب</summary><AddFiles id={l.id} /></details>
         </section>
 
         {root && <section className="card" aria-labelledby="h-r">

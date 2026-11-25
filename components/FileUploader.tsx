@@ -1,7 +1,6 @@
 'use client';
 
-import { createClient } from '@supabase/supabase-js';
-import { useId, useMemo, useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { Icon } from '@/components/Icon';
 import { signUploads } from '@/lib/actions';
 import { ALLOWED_MIME, MAX_FILE, MAX_FILES } from '@/lib/schemas';
@@ -11,18 +10,17 @@ type Item = { key: string; name: string; size: number; mime: string; status: 'up
 const size = (n: number) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
 /**
- * Uploads straight from the browser to the private `letters` bucket using one-time signed tokens,
+ * Uploads each file to the server's private store with a short-lived token from signUploads,
  * then exposes the finished files as hidden `files` JSON plus an `uploading` flag the server action checks.
  */
-export function FileUploader({ letterId, supabaseUrl, supabaseKey, label = 'الملفات المرفقة', hint = 'PDF أو صور (JPG, PNG, WebP)، حتى 10 ميغابايت للملف.' }: {
-  letterId: string; supabaseUrl: string; supabaseKey: string; label?: string; hint?: string;
+export function FileUploader({ letterId, label = 'الملفات المرفقة', hint = 'PDF أو صور (JPG, PNG, WebP)، حتى 10 ميغابايت للملف.' }: {
+  letterId: string; label?: string; hint?: string;
 }) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const [items, setItems] = useState<Item[]>([]);
   const [drag, setDrag] = useState(false);
   const [msg, setMsg] = useState('');
-  const client = useMemo(() => createClient(supabaseUrl, supabaseKey, { auth: { persistSession: false, autoRefreshToken: false } }), [supabaseUrl, supabaseKey]);
 
   const patch = (key: string, p: Partial<Item>) => setItems(cur => cur.map(i => (i.key === key ? { ...i, ...p } : i)));
 
@@ -43,8 +41,9 @@ export function FileUploader({ letterId, supabaseUrl, supabaseKey, label = 'ال
     }
     await Promise.all(files.map(async (f, n) => {
       const { path, token } = signed.items[n];
-      const { error } = await client.storage.from('letters').uploadToSignedUrl(path, token, f, { contentType: f.type });
-      patch(rows[n].key, error ? { status: 'error', error: 'فشل الرفع' } : { status: 'done', path });
+      const ok = await fetch(`/api/files/${path}`, { method: 'PUT', body: f, headers: { 'content-type': f.type, 'x-upload-token': token } })
+        .then(r => r.ok, () => false);
+      patch(rows[n].key, ok ? { status: 'done', path } : { status: 'error', error: 'فشل الرفع' });
     }));
   }
 

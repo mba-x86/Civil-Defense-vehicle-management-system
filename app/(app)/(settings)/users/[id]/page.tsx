@@ -2,8 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { UserForm } from '@/components/users/UserForm';
 import { requireAdmin, roleOf } from '@/lib/auth';
-import { getStations } from '@/lib/queries';
-import { createClient } from '@/lib/supabase/server';
+import { getStations, listUsers } from '@/lib/queries';
 
 export const metadata = { title: 'تعديل مستخدم' };
 
@@ -11,9 +10,8 @@ export default async function EditUser({ params }: { params: Promise<{ id: strin
   const me = await requireAdmin();
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const supabase = await createClient();
-  const [res, stations] = await Promise.all([supabase.rpc('admin_list_users'), getStations()]);
-  const u = ((res.data ?? []) as { id: string; email: string; full_name: string | null; role: string | null; station_id: string | null }[]).find(x => x.id === id);
+  const [list, stations] = await Promise.all([listUsers(), getStations()]);
+  const u = list.find(x => x.id === id);
   if (!u) notFound();
   const r = roleOf({ role: u.role, station_id: u.station_id });
   const user = { id: u.id, email: u.email, name: u.full_name, role: r?.role ?? 'unit_manager', stationId: r?.stationId ?? null } as const;

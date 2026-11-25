@@ -1,50 +1,34 @@
-import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
-import { SUPABASE_KEY, SUPABASE_URL } from '@/lib/env';
+import { roleOf } from '@/lib/auth';
+import { SESSION_COOKIE, claimsFor } from '@/lib/session';
 
+/** Gate for every page: a valid session with a role, or the login page. Proxy runs on the Node.js runtime. */
 export async function proxy(request: NextRequest) {
-  let response = NextResponse.next({ request });
-  const supabase = createServerClient(SUPABASE_URL(), SUPABASE_KEY(), {
-    cookies: {
-      getAll: () => request.cookies.getAll(),
-      setAll(list) {
-        list.forEach(({ name, value }) => request.cookies.set(name, value));
-        response = NextResponse.next({ request });
-        list.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
-      },
-    },
-  });
-
-  // Verifies the JWT signature; refreshes the session cookie when needed.
-  const { data } = await supabase.auth.getClaims();
-  const meta = (data?.claims?.app_metadata ?? {}) as { role?: string; station_id?: string };
-  const hasRole = meta.role === 'admin' || (meta.role === 'unit_manager' && !!meta.station_id);
-  if (data?.claims && !hasRole) {
-    await supabase.auth.signOut();
+  const token = request.cookies.get(SESSION_COOKIE)?.value;
+  const claims = token ? await claimsFor(token) : null;
+  const isLogin = request.nextUrl.pathname === '/login';
+  const to = (pathname: string, search = '') => {
     const url = request.nextUrl.clone();
-    url.pathname = '/login';
-    url.search = '?e=noaccess';
+    url.pathname = pathname;
+    url.search = search;
     const r = NextResponse.redirect(url);
-    response.cookies.getAll().forEach(c => r.cookies.set(c));
+    if (token && !claims) r.cookies.delete(SESSION_COOKIE); // expired or revoked
+    return r;
+  };
+
+  if (claims && !roleOf(claims.app_metadata)) {
+    const r = to('/login', '?e=noaccess');
+    r.cookies.delete(SESSION_COOKIE);
     return r;
   }
-  const authed = !!data?.claims;
-  const isLogin = request.nextUrl.pathname === '/login';
-
-  if (!authed && !isLogin) {
-    const url = request.nextUrl.clone();
-    url.pathname = '/login';
-    url.search = '';
-    return NextResponse.redirect(url);
-  }
-  if (authed && isLogin) {
-    const url = request.nextUrl.clone();
-    url.pathname = '/';
-    return NextResponse.redirect(url);
-  }
-  return response;
+  if (!claims && !isLogin) return to('/login');
+  if (claims && isLogin) return to('/');
+  const res = NextResponse.next();
+  if (token && !claims) res.cookies.delete(SESSION_COOKIE);
+  return res;
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|api/keepalive|offline.html|icons/|logo.png).*)'],
+  // /api/files checks its own signed tokens.
+  matcher: ['/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|api/files|api/health|offline.html|icons/|logo.png).*)'],
 };

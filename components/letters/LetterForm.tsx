@@ -44,9 +44,9 @@ function ReplyTarget({ outLetters, value, onChange, locked }: { outLetters: OutL
 }
 
 /** New letter (with uploader) or edit (files are managed on the letter page). */
-export function LetterForm({ id, letter, vehicles, outLetters, initialVehicle, initialKind = 'out', initialReplyTo, prefill, today, supabaseUrl, supabaseKey }: {
+export function LetterForm({ id, letter, vehicles, outLetters, initialVehicle, initialKind = 'out', initialReplyTo, prefill, today }: {
   id: string; letter?: Letter; vehicles: PickVehicle[]; outLetters: OutLetter[]; initialVehicle?: string; initialKind?: LetterKind; initialReplyTo?: string;
-  prefill?: { subject?: string; recipient?: string | null }; today: string; supabaseUrl: string; supabaseKey: string;
+  prefill?: { subject?: string; recipient?: string | null }; today: string;
 }) {
   const [kind, setKind] = useState<LetterKind>(letter ? letterKind(letter) : initialKind);
   const [replyTo, setReplyTo] = useState(letter?.reply_to ?? initialReplyTo ?? '');
@@ -90,7 +90,7 @@ export function LetterForm({ id, letter, vehicles, outLetters, initialVehicle, i
       </FormSection>
       {!letter && (
         <FormSection n={4} title="صورة الكتاب" hint="اختياري، ويمكن إضافتها لاحقاً من صفحة الكتاب.">
-          <FileUploader letterId={id} supabaseUrl={supabaseUrl} supabaseKey={supabaseKey} label="الملفات" />
+          <FileUploader letterId={id} label="الملفات" />
         </FormSection>
       )}
     </FormShell>

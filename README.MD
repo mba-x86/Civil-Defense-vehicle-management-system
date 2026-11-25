@@ -1,35 +1,25 @@
 # Civil Defence Vehicle Management System
 
-نظام إدارة صيانة مركبات الدفاع المدني: أنواع المركبات، المراكز، المركبات، تنبيهات التأمين والترخيص والصيانة، وسير عمل الصيانة (5 مراحل).
+نظام إدارة صيانة مركبات الدفاع المدني: أنواع المركبات، الوحدات، المركبات، تنبيهات التأمين والترخيص والصيانة، سير عمل الصيانة (5 مراحل)، الورشات، الكتب والمراسلات، التقارير، ومدراء الوحدات.
 
-**Stack:** Next.js 16 (App Router, Server Actions) · TypeScript · Supabase (Postgres + Auth + RLS) · Vercel.
+**Stack:** Next.js 16 (App Router, Server Actions) · TypeScript · PostgreSQL 17 (RLS) · Docker Compose. يعمل بالكامل على جهاز واحد بدون أي خدمة سحابية.
 
-## Run locally
+التنصيب على السيرفر: [docs/DEPLOY.md](docs/DEPLOY.md).
+
+## Architecture
+- **Database:** `db/platform.sql` (roles, `auth.uid()` / `auth.jwt()`, `auth.users`, `auth.sessions`) then `db/migrations/*.sql`, applied by `scripts/migrate.mjs`.
+  Access rules live in Postgres RLS: every request runs in one transaction as role `authenticated`, with the user's claims in `request.jwt.claims` (`lib/db.ts` → `asClaims`).
+- **Auth:** email + password (bcrypt via pgcrypto). The browser holds a random session token (httpOnly cookie); the database stores only its SHA-256 (`lib/session.ts`). A role or unit change, or a password change, ends the user's other sessions.
+- **Files:** letter scans on disk under `STORAGE_DIR/letters/<letter>/<uuid>.<ext>`. Uploads and downloads go through `/api/files/*` with HMAC-signed, short-lived links; downloads also require a session that can see the letter (RLS); uploads are checked by content type (magic bytes) and size.
+- **Workflow transitions** (`start_maintenance`, `set_maintenance_stage`, `finish_maintenance`, `reopen_maintenance`, `cancel_maintenance`) are Postgres functions, so vehicle status and maintenance orders can never disagree.
+
+## Run locally (development)
 ```bash
-cp .env.example .env.local   # fill in the two Supabase values
-npm install
-npm run dev
+createdb cdvms
+MIGRATE_DATABASE_URL=postgres://postgres@localhost/cdvms APP_DB_USER=cdvms_app APP_DB_PASSWORD=dev-pass \
+  ADMIN_EMAIL=admin@example.ps ADMIN_PASSWORD=admin12345 node scripts/migrate.mjs --seed
+DATABASE_URL=postgres://cdvms_app:dev-pass@localhost/cdvms FILE_SECRET=$(openssl rand -hex 32) npm run dev
 npm test && npm run typecheck
+psql cdvms -f db/tests/unit_manager_rls.sql   # access-rule audit (rolls back)
 ```
-
-## Database (Supabase)
-Run in the SQL editor, in order: `supabase/migrations/0001_init.sql`, `0002_admin_only.sql`, `supabase/seed.sql` (types + stations), and optionally `supabase/demo_data.sql` (12 sample vehicles).
-Workflow transitions (`start_maintenance`, `set_maintenance_stage`, `finish_maintenance`, `reopen_maintenance`) are Postgres functions, so vehicle status and maintenance orders can never disagree.
-
-## Single-user access
-1. Supabase → Authentication → Users → *Add user* (email + password, auto-confirm).
-2. Authentication → Sign In / Providers → turn **off** "Allow new users to sign up".
-Row Level Security allows only users whose `app_metadata.role` is `admin` (settable only server-side), so open sign-ups can never reach data. Grant it once:
-```sql
-update auth.users set raw_app_meta_data = raw_app_meta_data || '{"role":"admin"}' where email = 'YOU@example.com';
-```
-
-## Deploy (Vercel)
-Import the repo and deploy. The production Supabase URL and publishable key live in `lib/env.ts` (public values); set `SUPABASE_URL` / `SUPABASE_PUBLISHABLE_KEY` only to point at another project.
-
-## الكتب والمراسلات
-- كتاب مرتبط بمركبة (رقم، تاريخ، جهة، موضوع) مع صور/PDF في bucket خاص `letters` (حد 10MB للملف). الرفع مباشر من المتصفح بروابط موقّعة، والعرض بروابط موقّعة لساعة.
-- حالة الكتاب: بانتظار الرد ← تم الرد، ثم «إرسال للصيانة» يربط أمر الصيانة بالكتاب.
-- أمر الصيانة يحمل `running`: المركبة تعمل مع عطل جزئي أو متوقفة.
-- `/api/keepalive` + Vercel cron يومي (vercel.json) يمنع إيقاف مشروع Supabase المجاني بعد أسبوع بلا نشاط.
-- Migration: `supabase/migrations/0003_letters.sql` (مطبّقة على الإنتاج).
+`db/demo_data.sql` adds sample vehicles.

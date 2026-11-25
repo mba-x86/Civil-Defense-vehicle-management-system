@@ -2,6 +2,8 @@ import type { NextConfig } from 'next';
 
 const config: NextConfig = {
   poweredByHeader: false,
+  // Self-contained server bundle for the Docker image (node server.js).
+  output: 'standalone',
   // Reuse visited pages for 30s on back/forward navigation; server actions still invalidate via revalidatePath.
   experimental: { staleTimes: { dynamic: 30 } },
   async headers() {

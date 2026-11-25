@@ -1,0 +1,9 @@
+node_modules
+.next
+.git
+storage
+backups
+.env
+*.log
+tests
+docs

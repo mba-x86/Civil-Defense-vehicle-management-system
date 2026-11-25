@@ -1,14 +1,11 @@
 import Link from 'next/link';
 import { Icon, type IconName } from '@/components/Icon';
-import { getStations, getTypes, getWorkshops } from '@/lib/queries';
-import { createClient } from '@/lib/supabase/server';
+import { getStations, getTypes, getWorkshops, listUsers } from '@/lib/queries';
 
 export const metadata = { title: 'الإعدادات' };
 
 export default async function SettingsPage() {
-  const supabase = await createClient();
-  const [types, stations, workshops, users] = await Promise.all([getTypes(), getStations(), getWorkshops(), supabase.rpc('admin_list_users')]);
-  const list = (users.data ?? []) as { role: string | null; station_id: string | null }[];
+  const [types, stations, workshops, list] = await Promise.all([getTypes(), getStations(), getWorkshops(), listUsers()]);
   const managed = new Set(list.filter(u => u.role === 'unit_manager').map(u => u.station_id));
   const cards: { href: string; icon: IconName; title: string; n: number; unit: string; desc: string; warn?: string }[] = [
     { href: '/types', icon: 'layers', title: 'أنواع المركبات', n: types.length, unit: 'نوع', desc: 'تصنيفات الأسطول المستخدمة في الإضافة والتقارير.' },
