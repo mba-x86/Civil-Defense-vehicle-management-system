@@ -3,14 +3,16 @@ import { notFound } from 'next/navigation';
 import { LetterForm } from '@/components/letters/LetterForm';
 import type { PickVehicle } from '@/components/VehiclePicker';
 import { todayISO } from '@/lib/domain';
-import { getFleet, getLetter, getOutLetters } from '@/lib/queries';
+import { getAllVehicles, getLetter, getOutLetters } from '@/lib/queries';
 
 export const metadata = { title: 'تعديل كتاب' };
 
 export default async function EditLetter({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [letter, fleet, outLetters] = await Promise.all([getLetter(id), getFleet(), getOutLetters()]);
+  const [letter, everyVehicle, outLetters] = await Promise.all([getLetter(id), getAllVehicles(), getOutLetters()]);
   if (!letter) notFound();
+  // Active vehicles, plus this letter's own vehicle even if it has been archived since.
+  const fleet = everyVehicle.filter(v => !v.archived_at || v.id === letter.vehicle_id);
   const picks: PickVehicle[] = fleet.map(v => ({
     id: v.id, code: v.code, plate: v.plate, type: v.vehicle_types?.name ?? '', station: v.stations?.name ?? '',
     stationId: v.station_id, status: v.status === 'out_of_service' ? 'out_of_service' : 'ready',

@@ -2,8 +2,8 @@ import Link from 'next/link';
 import { Badge } from '@/components/Badge';
 import { Icon } from '@/components/Icon';
 import { AutoSubmit } from '@/components/vehicles/AutoSubmit';
-import { STATUS_META, docLevel, formatDate, plural, stationLabels, todayISO, type VehicleStatus } from '@/lib/domain';
-import { getFleet, getStations, getTypes } from '@/lib/queries';
+import { STATUS_META, docLevel, formatDate, formatDateTime, plural, stationLabels, todayISO, type VehicleStatus } from '@/lib/domain';
+import { getArchivedFleet, getFleet, getStations, getTypes } from '@/lib/queries';
 import { toAsciiDigits } from '@/lib/schemas';
 
 export const metadata = { title: 'المركبات' };
@@ -40,7 +40,41 @@ export default async function VehiclesPage({ searchParams }: { searchParams: SP 
   const run = one(sp.run) === '1' ? '1' : one(sp.run) === '0' ? '0' : '';
   const page = Math.max(1, Number.parseInt(one(sp.page), 10) || 1);
 
-  const [fleet, types, stations] = await Promise.all([getFleet(), getTypes(), getStations()]);
+  const [fleet, types, stations, archivedFleet] = await Promise.all([getFleet(), getTypes(), getStations(), getArchivedFleet()]);
+  if (one(sp.archived) === '1') {
+    // The archive: vehicles that left the fleet. Nothing about them is deleted; they open read-only with their whole history.
+    return (
+      <>
+        <div className="ph">
+          <div><h1>أرشيف المركبات</h1><p className="sub">{archivedFleet.length} مركبة مؤرشفة · كل سجلاتها محفوظة وتفتح للقراءة فقط</p></div>
+          <div className="acts"><Link className="btn btn-s" href="/vehicles">المركبات الفعّالة</Link></div>
+        </div>
+        <section className="card">
+          {archivedFleet.length === 0 ? (
+            <div className="empty"><Icon name="truck" size={28} /><strong>لا مركبات مؤرشفة</strong></div>
+          ) : (
+            <div className="dt-wrap">
+              <table className="dt">
+                <thead><tr><th>المركبة</th><th>النوع</th><th>الوحدة</th><th>تاريخ الأرشفة</th><th>السبب</th><th>بواسطة</th></tr></thead>
+                <tbody>
+                  {archivedFleet.map(v => (
+                    <tr key={v.id}>
+                      <td data-l="المركبة"><Link href={`/vehicles/${v.id}`} className="code vt-code">{v.code}</Link><span className="dt-sub"><bdi>{v.plate ?? '—'}</bdi></span></td>
+                      <td data-l="النوع">{v.vehicle_types?.name}</td>
+                      <td data-l="الوحدة">{v.stations?.name}</td>
+                      <td data-l="تاريخ الأرشفة"><bdi>{formatDateTime(v.archived_at ?? null)}</bdi></td>
+                      <td data-l="السبب">{v.archive_reason}</td>
+                      <td data-l="بواسطة"><bdi dir="ltr">{v.archived_by ?? '—'}</bdi></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      </>
+    );
+  }
   const today = todayISO();
   const label = stationLabels(stations.map(s => s.name));
   // On phones, valid documents are omitted from the card; only what needs attention is shown.
@@ -70,7 +104,7 @@ export default async function VehiclesPage({ searchParams }: { searchParams: SP 
     <>
       <div className="ph">
         <div><h1>المركبات</h1><p className="sub">{fleet.length} مركبة · {fleet.filter(v => v.is_running).length} عاملة · {fleet.filter(v => !v.is_running).length} متوقفة</p></div>
-        <div className="acts"><Link className="btn btn-p" href="/vehicles/new"><Icon name="plus" />إضافة مركبة</Link></div>
+        <div className="acts">{archivedFleet.length > 0 && <Link className="btn btn-s" href="/vehicles?archived=1">الأرشيف ({archivedFleet.length})</Link>}<Link className="btn btn-p" href="/vehicles/new"><Icon name="plus" />إضافة مركبة</Link></div>
       </div>
 
       <section className="card vpage">

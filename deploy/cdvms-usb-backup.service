@@ -1,9 +1,0 @@
-[Unit]
-Description=CDVMS: copy backups to the CDVMS-BACKUP USB drive
-After=docker.service
-Requires=docker.service
-
-[Service]
-Type=oneshot
-WorkingDirectory=__DIR__
-ExecStart=__DIR__/deploy/usb-backup.sh

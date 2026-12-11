@@ -1,0 +1,7 @@
+# Scripts and service files run on Linux: they must keep LF line endings even when checked out on Windows
+# (a CRLF backup.sh makes the backup container restart-loop with «pipefail: invalid option name»).
+*.sh text eol=lf
+*.service text eol=lf
+*.timer text eol=lf
+Caddyfile text eol=lf
+Dockerfile text eol=lf

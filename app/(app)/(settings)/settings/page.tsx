@@ -1,11 +1,11 @@
 import Link from 'next/link';
 import { Icon, type IconName } from '@/components/Icon';
-import { getStations, getTypes, getWorkshops, listUsers } from '@/lib/queries';
+import { getAudit, getStations, getTypes, getWorkshops, listUsers } from '@/lib/queries';
 
 export const metadata = { title: 'الإعدادات' };
 
 export default async function SettingsPage() {
-  const [types, stations, workshops, list] = await Promise.all([getTypes(), getStations(), getWorkshops(), listUsers()]);
+  const [types, stations, workshops, list, audit] = await Promise.all([getTypes(), getStations(), getWorkshops(), listUsers(), getAudit({ page: 1 })]);
   const managed = new Set(list.filter(u => u.role === 'unit_manager').map(u => u.station_id));
   const cards: { href: string; icon: IconName; title: string; n: number; unit: string; desc: string; warn?: string }[] = [
     { href: '/types', icon: 'layers', title: 'أنواع المركبات', n: types.length, unit: 'نوع', desc: 'تصنيفات الأسطول المستخدمة في الإضافة والتقارير.' },
@@ -13,6 +13,7 @@ export default async function SettingsPage() {
     { href: '/workshops', icon: 'wrench', title: 'الورشات', n: workshops.length, unit: 'ورشة', desc: 'دليل الورشات بأرقام الهواتف والعناوين.' },
     { href: '/users', icon: 'users', title: 'المستخدمون والصلاحيات', n: list.length, unit: 'حساب', desc: 'مدير النظام ومدراء الوحدات.',
       warn: stations.some(s => !managed.has(s.id)) ? `${stations.filter(s => !managed.has(s.id)).length} وحدات بلا مدير` : undefined },
+    { href: '/audit', icon: 'report', title: 'سجل التدقيق', n: audit.total, unit: 'حدث', desc: 'من فعل ماذا ومتى، مع القيمة السابقة والجديدة. للقراءة فقط.' },
   ];
   return (
     <>

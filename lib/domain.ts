@@ -67,10 +67,20 @@ export function docNote(level: DocLevel, days: number | null): string {
 
 export const LEVEL_BADGE: Record<DocLevel, string> = { expired: 'b-bad', soon: 'b-warn', ok: 'b-ok', none: 'b-neu' };
 
+/** dd/mm/yyyy. Plain dates are shown as stored; timestamps are shown as the calendar day in Palestine (not the UTC day). */
 export function formatDate(iso: string | null): string {
   if (!iso) return '—';
-  const [y, m, d] = iso.slice(0, 10).split('-');
+  const when = iso.length > 10 && !Number.isNaN(Date.parse(iso)) ? todayISO(new Date(iso)) : iso.slice(0, 10);
+  const [y, m, d] = when.split('-');
   return `${d}/${m}/${y}`;
+}
+
+/** dd/mm/yyyy HH:MM in the Palestine timezone, for moments (audit trail, archive time). */
+export function formatDateTime(iso: string | null): string {
+  if (!iso || Number.isNaN(Date.parse(iso))) return '—';
+  const p = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Hebron', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(iso));
+  const g = (t: string) => p.find(x => x.type === t)?.value ?? '';
+  return `${g('day')}/${g('month')}/${g('year')} ${g('hour')}:${g('minute')}`;
 }
 
 export type AlertKind = 'insurance' | 'license' | 'service';

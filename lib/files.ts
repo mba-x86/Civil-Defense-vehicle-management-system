@@ -1,24 +1,42 @@
 import 'server-only';
-import { mkdir, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { link, mkdir, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
-// Letter scans live on the server's disk: <STORAGE_DIR>/letters/<letter id>/<uuid>.<ext>.
-const ROOT = () => path.resolve(process.env.STORAGE_DIR ?? './storage', 'letters');
-const SAFE = /^[0-9a-f-]{36}\/[0-9a-f-]{36}\.(pdf|jpg|png|webp)$/i;
+// Everything is stored on the server's disk under STORAGE_DIR:
+//   letters/<letter id>/<uuid>.<ext>      letter scans (pdf or image)
+//   vehicles/<vehicle id>/<uuid>.<ext>    vehicle photos (image only)
+// A "storage path" is `<letter id>/<uuid>.<ext>` for letters and the whole `vehicles/...` path for photos.
+const BASE = () => path.resolve(process.env.STORAGE_DIR ?? './storage');
+const LETTER = /^[0-9a-f-]{36}\/[0-9a-f-]{36}\.(pdf|jpg|png|webp)$/i;
+const PHOTO = /^vehicles\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(jpg|png|webp)$/i;
+
+export const isPhotoPath = (p: string) => PHOTO.test(p);
 
 /** Absolute path for a stored object, or null for anything that is not one of ours (no traversal). */
 export function resolveObject(p: string): string | null {
-  if (!SAFE.test(p)) return null;
-  return path.join(ROOT(), p);
+  if (PHOTO.test(p)) return path.join(BASE(), p);
+  if (LETTER.test(p)) return path.join(BASE(), 'letters', p);
+  return null;
 }
 
 export async function putObject(p: string, data: Uint8Array): Promise<void> {
   const abs = resolveObject(p);
   if (!abs) throw new Error('bad path');
   await mkdir(path.dirname(abs), { recursive: true });
-  const tmp = `${abs}.part`;
+  // Write to a temp name, then hard-link it into place: link() fails with EEXIST when the file is already there, so a stored
+  // file can never be replaced through a reused upload token (rename() would silently overwrite).
+  const tmp = `${abs}.${process.pid}.${Date.now()}.part`;
   await writeFile(tmp, data, { flag: 'wx' });
-  await rename(tmp, abs);
+  try {
+    await link(tmp, abs);
+  } catch (e) {
+    const code = (e as { code?: string }).code;
+    // Some filesystems (exFAT, certain network shares) have no hard links: fall back to a create-only write (still never overwrites).
+    if (code === 'EPERM' || code === 'ENOTSUP' || code === 'EXDEV' || code === 'EMLINK' || code === 'ENOSYS') await writeFile(abs, data, { flag: 'wx' });
+    else throw e;
+  } finally {
+    await rm(tmp, { force: true });
+  }
 }
 
 export async function objectSize(p: string): Promise<number | null> {

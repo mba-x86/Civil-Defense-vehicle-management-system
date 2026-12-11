@@ -5,6 +5,7 @@ import { Icon } from '@/components/Icon';
 import { KIND_LABEL, PRIORITY_LABEL, STAGES, WARN_DAYS, buildAlerts, daysSince, docLevel, groupAlerts, daysInWorkshop, formatDate, plural, todayISO } from '@/lib/domain';
 import { getFleet, getLetters, getOpenOrders, getStations } from '@/lib/queries';
 import { getMe } from '@/lib/auth';
+import { getServerStatus, serverWarnings } from '@/lib/serverStatus';
 
 export const metadata = { title: 'لوحة التحكم' };
 
@@ -12,6 +13,7 @@ export default async function Dashboard() {
   const me = await getMe();
   const admin = me?.role === 'admin';
   const [fleet, orders, letters, stations] = await Promise.all([getFleet(), admin ? getOpenOrders() : [], admin ? getLetters() : [], getStations()]);
+  const backupNotes = admin ? serverWarnings(await getServerStatus()) : [];
   const unit = me?.role === 'unit_manager' ? stations.find(s => s.id === me.stationId)?.name : null;
   const pending = letters.filter(l => l.status === 'pending').sort((a, b) => a.letter_date.localeCompare(b.letter_date));
   const today = todayISO();
@@ -38,6 +40,9 @@ export default async function Dashboard() {
 
   return (
     <>
+      {backupNotes.length > 0 && (
+        <div className="callout c-warn" role="status"><div><h3>تنبيه خادم النظام</h3>{backupNotes.map(n => <p key={n} className="sub">{n}</p>)}</div></div>
+      )}
       <Hero today={formatDate(today)} unit={unit} canSend={admin}
         vehicles={fleet.map(v => ({ status: v.status, running: v.is_running }))}
         pendingLetters={pending.length} outgoingLetters={letters.filter(l => l.direction === 'out').length}

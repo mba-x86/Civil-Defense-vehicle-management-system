@@ -7,6 +7,8 @@ const DAYS = Number(process.env.SESSION_DAYS ?? 14);
 export const SESSION_MAX_AGE = DAYS * 86400;
 
 const hash = (token: string) => createHash('sha256').update(token).digest('hex');
+/** The form in which a session token is stored (and compared) in the database. */
+export const tokenHash = hash;
 
 export const cookieOptions = () => ({
   httpOnly: true,
@@ -20,13 +22,11 @@ export const cookieOptions = () => ({
 type UserRow = { id: string; email: string; app: Record<string, unknown> | null; meta: Record<string, unknown> | null };
 const toClaims = (u: UserRow): Claims => ({ sub: u.id, email: u.email, role: 'authenticated', app_metadata: u.app ?? {}, user_metadata: u.meta ?? {} });
 
-/** Checks email/password against the bcrypt hash (pgcrypto), so accounts moved from Supabase keep their passwords. */
+/** Checks email/password inside the database (bcrypt via pgcrypto), so accounts moved from Supabase keep their passwords. */
 export async function verifyPassword(email: string, password: string): Promise<Claims | null> {
-  const [u] = await db()<UserRow[]>`
-    select id, email, raw_app_meta_data as app, raw_user_meta_data as meta from auth.users
-    where lower(email) = lower(${email}) and encrypted_password is not null
-      and encrypted_password = extensions.crypt(${password}, encrypted_password)`;
-  return u ? toClaims(u) : null;
+  const [u] = await db()<{ o_id: string; o_email: string; o_app: Record<string, unknown> | null; o_meta: Record<string, unknown> | null }[]>`
+    select * from public.auth_verify_password(${email}, ${password})`;
+  return u ? toClaims({ id: u.o_id, email: u.o_email, app: u.o_app, meta: u.o_meta }) : null;
 }
 
 export async function createSession(userId: string, userAgent: string | null): Promise<string> {

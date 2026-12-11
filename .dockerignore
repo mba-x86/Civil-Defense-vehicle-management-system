@@ -7,3 +7,6 @@ backups
 *.log
 tests
 docs
+data
+.env.*
+*.part

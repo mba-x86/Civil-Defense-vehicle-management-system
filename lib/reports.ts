@@ -2,7 +2,7 @@ import 'server-only';
 import {
   KIND_LABEL, PRIORITY_LABEL, STAGES, STATUS_META, WARN_DAYS, daysInWorkshop, daysSince, docLevel, formatDate, plural, todayISO,
 } from '@/lib/domain';
-import { getFleet, getLetters, getOpenOrders, getStations } from '@/lib/queries';
+import { getArchivedFleet, getFleet, getLetters, getOpenOrders, getStations } from '@/lib/queries';
 import type { VehicleRow } from '@/lib/types';
 
 export type Cell = string | number;
@@ -21,6 +21,7 @@ export const REPORTS = [
   { key: 'maintenance-open', adminOnly: true, group: 'الصيانة', title: 'المركبات في الصيانة', desc: 'أوامر الصيانة المفتوحة: المرحلة والورشة والمدة والموعد.' },
   { key: 'out-of-service', group: 'الأسطول', title: 'المركبات خارج الخدمة', desc: 'المركبات المسجلة خارج الخدمة.' },
   { key: 'stopped', group: 'الأسطول', title: 'المركبات المتوقفة عن العمل', desc: 'خارج الخدمة أو في الصيانة ومتوقفة.' },
+  { key: 'archived', group: 'الأسطول', title: 'سجل المركبات المؤرشفة', desc: 'المركبات التي خرجت من الأسطول، مع تاريخ الأرشفة وسببها ومن نفّذها. سجلاتها كاملة محفوظة.' },
   { key: 'letters-pending', adminOnly: true, group: 'المراسلات', title: 'كتب صادرة بانتظار الرد', desc: 'مع مدة الانتظار منذ تاريخ الكتاب.' },
 ] as const;
 export type ReportKey = (typeof REPORTS)[number]['key'];
@@ -56,13 +57,15 @@ export async function buildReport(key: ReportKey, station?: string, admin = true
   const today = todayISO();
   const meta = REPORTS.find(r => r.key === key)!;
   const generatedAt = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Hebron', dateStyle: 'short', timeStyle: 'short' }).format(new Date());
-  const head = { key, title: meta.title, scope: st ? st.name : 'كل الوحدات', generatedAt };
+  // A unit manager only ever receives their own unit's data, so that is the scope shown (not «all units»).
+  const scope = st ? st.name : !admin && stations.length === 1 ? stations[0].name : 'كل الوحدات';
+  const head = { key, title: meta.title, scope, generatedAt };
 
   const docReport = (field: 'license_expiry' | 'insurance_expiry', level: 'expired' | 'soon', label: string): Report => {
     const list = fleet
       .map(v => ({ v, d: docLevel(v[field], today) }))
       .filter(x => x.d.level === level)
-      .sort((a, b) => (level === 'expired' ? b.d.days! - a.d.days! : a.d.days! - b.d.days!));
+      .sort((a, b) => a.d.days! - b.d.days!); // most overdue / soonest first, like the dashboard
     return { ...head, count: list.length, sections: [{
       columns: [...VCOLS, { key: 'date', label: `تاريخ انتهاء ${label}` }, { key: 'state', label: 'الوضع' }],
       rows: list.map(({ v }) => ({ ...vbase(v), date: formatDate(v[field]), state: docState(v[field], today) })),
@@ -80,7 +83,7 @@ export async function buildReport(key: ReportKey, station?: string, admin = true
       const list = fleet.filter(v => v.status !== 'maintenance')
         .map(v => ({ v, d: docLevel(v.next_service_date, today) }))
         .filter(x => x.d.level === 'expired' || x.d.level === 'soon')
-        .sort((a, b) => (a.d.level === 'expired' ? -a.d.days! - 1e5 : a.d.days!) - (b.d.level === 'expired' ? -b.d.days! - 1e5 : b.d.days!));
+        .sort((a, b) => a.d.days! - b.d.days!); // most overdue first, then soonest due
       return { ...head, count: list.length, sections: [{
         columns: [...VCOLS, { key: 'date', label: 'موعد الصيانة الدورية' }, { key: 'state', label: 'الوضع' }, { key: 'km', label: 'العداد (كم)', num: true }],
         rows: list.map(({ v }) => ({ ...vbase(v), date: formatDate(v.next_service_date), state: docState(v.next_service_date, today, true), km: v.mileage_km ?? '—' })),
@@ -126,6 +129,18 @@ export async function buildReport(key: ReportKey, station?: string, admin = true
         columns: [...VCOLS, { key: 'reason', label: 'السبب' }],
         rows: list.map(v => ({ ...vbase(v), reason: v.status === 'maintenance' ? 'في الصيانة' : 'خارج الخدمة' })),
         empty: 'كل المركبات عاملة.',
+      }] };
+    }
+
+    case 'archived': {
+      // Archived vehicles are not part of the fleet; their records stay complete and readable.
+      const list = (await getArchivedFleet()).filter(v => !st || v.station_id === st.id);
+      return { ...head, count: list.length, sections: [{
+        columns: [{ key: 'code', label: 'رقم المركبة' }, { key: 'plate', label: 'اللوحة' }, { key: 'type', label: 'النوع' }, { key: 'unit', label: 'الوحدة' },
+          { key: 'date', label: 'تاريخ الأرشفة' }, { key: 'reason', label: 'السبب' }, { key: 'by', label: 'نفّذها' }],
+        rows: list.map(v => ({ code: v.code, plate: v.plate ?? '—', type: v.vehicle_types?.name ?? '—', unit: v.stations?.name ?? '—',
+          date: formatDate(v.archived_at ?? null), reason: v.archive_reason ?? '—', by: v.archived_by ?? '—' })),
+        empty: 'لا مركبات مؤرشفة.',
       }] };
     }
 
@@ -198,6 +213,9 @@ export async function buildReport(key: ReportKey, station?: string, admin = true
 export function toCsv(r: Report): string {
   const esc = (v: Cell) => {
     let s = String(v);
+    s = s.replace(/^(\d{2})\/(\d{2})\/(\d{4})$/, '$3-$2-$1'); // dates as yyyy-mm-dd: unambiguous in Excel
+    // Codes, plates and phone numbers that Excel would turn into numbers (dropping leading zeros or the plus) are written as text.
+    if (/^0\d+$/.test(s) || /^\d{16,}$/.test(s) || /^\+\d[\d\s-]{5,}$/.test(s)) return `"=""${s}"""`;
     if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
     return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };

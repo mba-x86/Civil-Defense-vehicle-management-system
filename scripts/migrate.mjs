@@ -18,6 +18,8 @@ const sql = postgres(url, { max: 1, onnotice: () => {}, connection: { TimeZone: 
 const log = m => console.log(`[migrate] ${m}`);
 
 try {
+  // One migration run at a time (a second `docker compose up` or a manual run must wait, not interleave).
+  await sql`select pg_advisory_lock(727274)`;
   await sql.unsafe(await readFile(path.join(root, 'db/platform.sql'), 'utf8')).simple();
 
   const dir = path.join(root, 'db/migrations');
@@ -42,9 +44,12 @@ try {
     await sql.unsafe(`
       grant authenticated to ${appUser};
       grant usage on schema public, auth, extensions to ${appUser};
-      grant select, update on auth.users to ${appUser};
+      revoke all on auth.users from ${appUser};
+      grant select (id, email, raw_app_meta_data, raw_user_meta_data) on auth.users to ${appUser};
+      grant update (last_sign_in_at) on auth.users to ${appUser};
       grant select, insert, delete on auth.sessions to ${appUser};
-      grant execute on function extensions.crypt(text, text) to ${appUser};`).simple();
+      grant execute on function public.auth_verify_password(text, text) to ${appUser};
+      grant execute on function public.audit_event(text, text, uuid, jsonb) to ${appUser};`).simple();
     log(`app role ${appUser} ready`);
   }
 
@@ -61,8 +66,8 @@ try {
     await sql`
       insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data)
       values ('00000000-0000-0000-0000-000000000000', gen_random_uuid(), 'authenticated', 'authenticated', ${email},
-        extensions.crypt(${pass}, extensions.gen_salt('bf')), now(),
-        '{"provider":"email","providers":["email"],"role":"admin"}', jsonb_build_object('full_name', 'مدير النظام'))`;
+        extensions.crypt(${pass}, extensions.gen_salt('bf', 12)), now(),
+        '{"provider":"email","providers":["email"],"role":"admin","main":true}', jsonb_build_object('full_name', 'المدير الرئيسي'))`;
     log(`first admin ${email} created`);
   } else if (admins === 0) {
     log('no system admin yet: set ADMIN_EMAIL and ADMIN_PASSWORD and run again');

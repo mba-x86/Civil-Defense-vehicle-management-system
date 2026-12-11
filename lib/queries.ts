@@ -2,6 +2,8 @@ import { cache } from 'react';
 import { createHmac } from 'node:crypto';
 import { withUser } from '@/lib/auth';
 import type { Tx } from '@/lib/db';
+import type { AuditRow } from '@/lib/audit';
+import type { PhotoSide } from '@/lib/schemas';
 import type { Workshop, LetterDetail, LetterRow, OrderRow, Station, VehicleRow, VehicleType } from '@/lib/types';
 
 // Rows are built as JSON in SQL (embedded relations included), so dates and timestamps arrive as ISO strings,
@@ -29,9 +31,17 @@ const LETTER_J = (tx: Tx) => tx`to_jsonb(l) || jsonb_build_object(
 
 const json = <T>(rows: { j: unknown }[]) => rows.map(r => r.j) as T[];
 
-/** The whole fleet, deduplicated per request (layout + page share it). Fleets are hundreds of rows, not millions. */
+/** The operational fleet (archived vehicles excluded), deduplicated per request (layout + page share it). Fleets are hundreds of rows, not millions. */
 export const getFleet = cache((): Promise<VehicleRow[]> =>
+  withUser(async tx => json<VehicleRow>(await tx`select ${VEHICLE_J(tx)} as j from vehicles v where v.archived_at is null order by v.code`)));
+
+/** Every vehicle, archived ones included (usage counts, and forms that must still show the vehicle of an old record). */
+export const getAllVehicles = cache((): Promise<VehicleRow[]> =>
   withUser(async tx => json<VehicleRow>(await tx`select ${VEHICLE_J(tx)} as j from vehicles v order by v.code`)));
+
+/** Archived vehicles, most recently archived first. */
+export const getArchivedFleet = cache((): Promise<VehicleRow[]> =>
+  withUser(async tx => json<VehicleRow>(await tx`select ${VEHICLE_J(tx)} as j from vehicles v where v.archived_at is not null order by v.archived_at desc`)));
 
 export const getTypes = cache((): Promise<VehicleType[]> =>
   withUser(async tx => json<VehicleType>(await tx`select to_jsonb(t) as j from vehicle_types t order by t.name`)));
@@ -124,10 +134,60 @@ export function getUnlinkedLetters(): Promise<SendLetter[]> {
     from letters l where not exists (select 1 from maintenance_orders o where o.letter_id = l.id) order by l.letter_date desc`));
 }
 
-export type UserRow = { id: string; email: string; full_name: string | null; role: string | null; station_id: string | null; last_sign_in_at: string | null; created_at: string };
+export type UserRow = { id: string; email: string; full_name: string | null; role: string | null; station_id: string | null; is_main: boolean; last_sign_in_at: string | null; created_at: string };
 /** Accounts (admin only: admin_list_users raises «forbidden» for anyone else). */
 export function listUsers(): Promise<UserRow[]> {
   return withUser(async tx => json<UserRow>(await tx`select to_jsonb(u) as j from admin_list_users() u`));
+}
+
+// ───────── Audit trail (admins only: RLS returns nothing to anyone else) ─────────
+
+export type AuditFilter = { entity?: string; action?: string; actor?: string; vehicle?: string; from?: string; to?: string; page?: number };
+export const AUDIT_PAGE = 50;
+const like = (s?: string) => (s ? `%${s.replace(/[\\%_]/g, '\\$&')}%` : null);
+const day = (s?: string) => (s && /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : null);
+
+/** One page of the audit trail, newest first, with the code of the vehicle each entry belongs to. */
+export function getAudit(f: AuditFilter): Promise<{ rows: AuditRow[]; total: number }> {
+  const entity = f.entity || null, action = f.action || null, actor = like(f.actor), vehicle = like(f.vehicle), from = day(f.from), to = day(f.to);
+  const page = Math.max(1, f.page ?? 1);
+  return withUser(async tx => {
+    const rows = await tx<AuditRow[]>`
+      select a.id::int, to_jsonb(a.at) #>> '{}' as at, a.actor_email, a.actor_name, a.actor_role, a.action, a.entity, a.entity_id, a.label,
+             a.vehicle_id, v.code as vehicle_code, a.old_data, a.new_data
+      from audit_log a left join vehicles v on v.id = a.vehicle_id
+      where (${entity}::text is null or a.entity = ${entity}) and (${action}::text is null or a.action = ${action})
+        and (${actor}::text is null or a.actor_email ilike ${actor} or a.actor_name ilike ${actor})
+        and (${vehicle}::text is null or v.code ilike ${vehicle})
+        and (${from}::date is null or a.at >= (${from}::date)::timestamp at time zone 'Asia/Hebron')
+        and (${to}::date is null or a.at < ((${to}::date) + 1)::timestamp at time zone 'Asia/Hebron')
+      order by a.id desc limit ${AUDIT_PAGE} offset ${(page - 1) * AUDIT_PAGE}`;
+    const [{ n }] = await tx<{ n: number }[]>`
+      select count(*)::int as n from audit_log a left join vehicles v on v.id = a.vehicle_id
+      where (${entity}::text is null or a.entity = ${entity}) and (${action}::text is null or a.action = ${action})
+        and (${actor}::text is null or a.actor_email ilike ${actor} or a.actor_name ilike ${actor})
+        and (${vehicle}::text is null or v.code ilike ${vehicle})
+        and (${from}::date is null or a.at >= (${from}::date)::timestamp at time zone 'Asia/Hebron')
+        and (${to}::date is null or a.at < ((${to}::date) + 1)::timestamp at time zone 'Asia/Hebron')`;
+    return { rows, total: n };
+  });
+}
+
+/** The latest entries of one vehicle's own history (its edits, orders, letters, photos, archive). */
+export function getVehicleAudit(vehicleId: string, limit = 15): Promise<AuditRow[]> {
+  if (!UUID.test(vehicleId)) return Promise.resolve([]);
+  return withUser(tx => tx<AuditRow[]>`
+    select a.id::int, to_jsonb(a.at) #>> '{}' as at, a.actor_email, a.actor_name, a.actor_role, a.action, a.entity, a.entity_id, a.label,
+           a.vehicle_id, null::text as vehicle_code, a.old_data, a.new_data
+    from audit_log a where a.vehicle_id = ${vehicleId} order by a.id desc limit ${limit}`);
+}
+
+/** Walks the hash chain (admins only). */
+export function verifyAudit(): Promise<{ ok: boolean; checked: number; first_bad: number | null }> {
+  return withUser(async tx => {
+    const [r] = await tx<{ ok: boolean; checked: string; first_bad: string | null }[]>`select ok, checked, first_bad from audit_verify()`;
+    return { ok: r.ok, checked: Number(r.checked), first_bad: r.first_bad === null ? null : Number(r.first_bad) };
+  });
 }
 
 // ───────── Private files ─────────
@@ -140,10 +200,20 @@ const fileSecret = () => {
 /** HMAC over action, path and expiry: a link only works for that file, that action and that hour. */
 export const fileSig = (action: 'get' | 'put', path: string, exp: number) => createHmac('sha256', fileSecret()).update(`${action}\n${path}\n${exp}`).digest('base64url');
 
-/** One-hour links for private files, keyed by storage path. Only called for letters the user can already see (RLS). */
+/** 1–2 hour links for private files, keyed by storage path. Only called for files the user can already see (RLS).
+ *  The expiry is rounded to the hour so a link stays identical within it and the browser can cache the image. */
 export async function signedUrls(paths: string[]): Promise<Record<string, string>> {
-  const exp = Math.floor(Date.now() / 1000) + 3600;
+  const exp = (Math.floor(Date.now() / 3_600_000) + 2) * 3600;
   const out: Record<string, string> = {};
   for (const p of paths) out[p] = `/api/files/${p}?exp=${exp}&sig=${fileSig('get', p, exp)}`;
   return out;
+}
+
+export type VehiclePhoto = { id: string; side: PhotoSide; url: string };
+/** A vehicle's photos by view (photos without a view are not shown), each with a signed link. */
+export async function getVehiclePhotos(vehicleId: string): Promise<VehiclePhoto[]> {
+  if (!UUID.test(vehicleId)) return [];
+  const rows = await withUser(tx => tx<{ id: string; side: PhotoSide; path: string }[]>`select id, side, path from vehicle_photos where vehicle_id = ${vehicleId} and side is not null`);
+  const urls = await signedUrls(rows.map(r => r.path));
+  return rows.map(r => ({ id: r.id, side: r.side, url: urls[r.path] }));
 }

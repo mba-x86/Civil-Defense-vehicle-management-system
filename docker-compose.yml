@@ -1,4 +1,4 @@
-# Whole system on one machine: PostgreSQL + the app + daily backups. Settings come from .env (see .env.example).
+# Whole system on one machine: PostgreSQL + the app + encrypted backups (local disk + off-site). Settings come from .env (see .env.example).
 name: cdvms
 
 # Container logs are capped (5 × 10 MB per service) so they can never fill the disk.
@@ -16,6 +16,8 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
       TZ: Asia/Hebron
+    # Same zone as the host and the other containers (the app itself connects with TimeZone=UTC on purpose).
+    command: ["postgres", "-c", "timezone=Asia/Hebron", "-c", "log_timezone=Asia/Hebron"]
     volumes:
       - ./data/postgres:/var/lib/postgresql/data
     healthcheck:
@@ -38,6 +40,7 @@ services:
       APP_DB_PASSWORD: ${APP_DB_PASSWORD:?set APP_DB_PASSWORD in .env}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      TZ: Asia/Hebron
     command: ["node", "scripts/migrate.mjs", "--seed"]
 
   app:
@@ -51,9 +54,18 @@ services:
       FILE_SECRET: ${FILE_SECRET:?set FILE_SECRET in .env}
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
       SESSION_DAYS: ${SESSION_DAYS:-14}
+      STATUS_DIR: /status
       TZ: Asia/Hebron
     volumes:
       - ./data/files:/data
+      - ./data/status:/status:ro   # backup and clock status files, shown to admins as warnings
+    # «healthy» = the app answers AND the database accepts a query. deploy/watchdog.sh acts on it (restart, then roll back to the last good version).
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
     # Not published: reached through Caddy (office HTTPS) and the Cloudflare tunnel (public HTTPS).
 
   caddy:
@@ -62,7 +74,7 @@ services:
     restart: unless-stopped
     depends_on: [app]
     environment:
-      SITE_HOSTS: ${SITE_HOSTS:-cdvms-server.local, localhost}
+      SITE_HOSTS: ${SITE_HOSTS:-pcd-support-units-server.local, localhost}
     volumes:
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
       - ./data/caddy:/data
@@ -81,9 +93,13 @@ services:
     environment:
       TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
 
+  # Encrypted backups with restic: every BACKUP_INTERVAL_HOURS a snapshot (database dump + files + .env + Caddy CA) goes to the LOCAL
+  # repository (BACKUP_DIR, must be a different physical disk than ./data), then is copied to the OFF-SITE repository (BACKUP_REMOTE_REPO).
   backup:
     logging: *logging
-    image: postgres:17-bookworm
+    build: ./deploy/backup
+    image: cdvms-backup
+    hostname: cdvms-backup
     restart: unless-stopped
     depends_on:
       db: { condition: service_healthy }
@@ -92,11 +108,57 @@ services:
       PGUSER: postgres
       PGPASSWORD: ${POSTGRES_PASSWORD}
       PGDATABASE: cdvms
-      KEEP_DAYS: ${BACKUP_KEEP_DAYS:-30}
-      BACKUP_HOUR: ${BACKUP_HOUR:-2}
+      STATUS_DIR: /status
+      RESTIC_PASSWORD: ${RESTIC_PASSWORD:?set RESTIC_PASSWORD in .env}
+      BACKUP_REMOTE_REPO: ${BACKUP_REMOTE_REPO:-}
+      BACKUP_INTERVAL_HOURS: ${BACKUP_INTERVAL_HOURS:-6}
+      BACKUP_LIMIT_UPLOAD_KIB: ${BACKUP_LIMIT_UPLOAD_KIB:-}
+      BACKUP_KEEP_LAST: ${BACKUP_KEEP_LAST:-8}
+      BACKUP_KEEP_DAILY: ${BACKUP_KEEP_DAILY:-14}
+      BACKUP_KEEP_WEEKLY: ${BACKUP_KEEP_WEEKLY:-8}
+      BACKUP_KEEP_MONTHLY: ${BACKUP_KEEP_MONTHLY:-24}
+      BACKUP_KEEP_YEARLY: ${BACKUP_KEEP_YEARLY:-5}
+      BACKUP_SFTP_PORT: ${BACKUP_SFTP_PORT:-22}
+      # Off-site credentials (only the ones for your provider are needed; empty ones are ignored).
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      AWS_DEFAULT_REGION: ${AWS_DEFAULT_REGION:-}
+      B2_ACCOUNT_ID: ${B2_ACCOUNT_ID:-}
+      B2_ACCOUNT_KEY: ${B2_ACCOUNT_KEY:-}
       TZ: Asia/Hebron
     volumes:
       - ./data/files:/files:ro
-      - ./backups:/backups
-      - ./deploy/backup.sh:/backup.sh:ro
-    entrypoint: ["bash", "/backup.sh"]
+      - ${BACKUP_DIR:-./backups}:/backups
+      - ./data/status:/status
+      - ./data/secrets:/secrets:ro   # optional SFTP key: id_backup (+ known_hosts)
+      # The whole project folder, read-only: the backup reads only .env and data/caddy/pki from it. A single-file mount of .env
+      # would keep pointing at the old file after an editor replaces it.
+      - .:/project:ro
+
+  # Used only by deploy/restore.sh (docker compose --profile restore run restore): same image, with write access to what is restored.
+  restore:
+    profiles: [restore]
+    image: cdvms-backup
+    build: ./deploy/backup
+    hostname: cdvms-backup
+    restart: "no"
+    environment:
+      PGHOST: db
+      PGUSER: postgres
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: cdvms
+      RESTIC_PASSWORD: ${RESTIC_PASSWORD:?set RESTIC_PASSWORD in .env}
+      BACKUP_REMOTE_REPO: ${BACKUP_REMOTE_REPO:-}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      AWS_DEFAULT_REGION: ${AWS_DEFAULT_REGION:-}
+      B2_ACCOUNT_ID: ${B2_ACCOUNT_ID:-}
+      B2_ACCOUNT_KEY: ${B2_ACCOUNT_KEY:-}
+      BACKUP_SFTP_PORT: ${BACKUP_SFTP_PORT:-22}
+      TZ: Asia/Hebron
+    volumes:
+      - ./data/files:/files
+      - ${BACKUP_DIR:-./backups}:/backups
+      - ./data/secrets:/secrets:ro
+      - ./data/caddy:/caddy
+      - .:/project

@@ -1,0 +1,10 @@
+[Unit]
+Description=CDVMS: keep the system running (start stopped containers, restart or roll back an unhealthy app)
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=__DIR__
+Environment=STATUS_DIR=__DIR__/data/status
+ExecStart=__DIR__/deploy/watchdog.sh

@@ -1,12 +1,12 @@
 import Link from 'next/link';
 import { UserForm } from '@/components/users/UserForm';
-import { requireAdmin } from '@/lib/auth';
+import { requireMain } from '@/lib/auth';
 import { getStations } from '@/lib/queries';
 
 export const metadata = { title: 'مستخدم جديد' };
 
 export default async function NewUser({ searchParams }: { searchParams: Promise<{ station?: string }> }) {
-  await requireAdmin();
+  await requireMain(); // creating an account sets its password: the Main Administrator only
   const [{ station }, stations] = await Promise.all([searchParams, getStations()]);
   return (
     <>

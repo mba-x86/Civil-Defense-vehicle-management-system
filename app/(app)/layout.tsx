@@ -7,7 +7,7 @@ import { TabBar } from '@/components/TabBar';
 import { signOut } from '@/lib/actions';
 import { buildAlerts, groupAlerts, todayISO } from '@/lib/domain';
 import { getFleet, getStations } from '@/lib/queries';
-import { ROLE_LABEL, getMe } from '@/lib/auth';
+import { getMe, roleLabel } from '@/lib/auth';
 import { BRAND } from '@/lib/brand';
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -23,7 +23,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </div>
         <Nav admin={me?.role === 'admin'} />
         <form action={signOut} className="sb-f">
-          {me && <p className="sb-me">{me.name ?? me.email}<span>{ROLE_LABEL[me.role]}{unit ? ` · ${unit}` : ''}</span></p>}
+          {me && <p className="sb-me">{me.name ?? me.email}<span>{roleLabel(me)}{unit ? ` · ${unit}` : ''}</span>{me.isMain && <Link href="/account" className="sb-pw">تغيير كلمة المرور</Link>}</p>}
           <p className="credit nav-t"><span>{BRAND.credit.ar}</span><span dir="ltr" lang="en">{BRAND.credit.en}</span></p><button className="btn btn-s" type="submit" title="تسجيل الخروج"><Icon name="out" /><span className="nav-l">تسجيل الخروج</span></button></form>
       </aside>
       <div className="main">
@@ -37,7 +37,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <AlertsMenu groups={alerts} />
         </div>
         <main className="content">{children}</main>
-        <TabBar admin={me?.role === 'admin'} user={me?.name ?? me?.email ?? ''} role={me ? `${ROLE_LABEL[me.role]}${unit ? ` · ${unit}` : ''}` : ''} />
+        <TabBar admin={me?.role === 'admin'} user={me?.name ?? me?.email ?? ''} role={me ? `${roleLabel(me)}${unit ? ` · ${unit}` : ''}` : ''} />
       </div>
     </div>
   );

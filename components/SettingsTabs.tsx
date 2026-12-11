@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Icon } from '@/components/Icon';
 
-const SECTION: Record<string, string> = { types: 'أنواع المركبات', stations: 'الوحدات والمراكز', workshops: 'الورشات', users: 'المستخدمون والصلاحيات' };
+const SECTION: Record<string, string> = { types: 'أنواع المركبات', stations: 'الوحدات والمراكز', workshops: 'الورشات', audit: 'سجل التدقيق', users: 'المستخدمون والصلاحيات' };
 
 /** Settings is one hub page; each section links back to it (no tab strip to scroll on phones). */
 export function SettingsTabs() {

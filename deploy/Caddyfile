@@ -1,6 +1,8 @@
 # HTTPS inside the office with Caddy's own certificate authority.
-# Each device trusts the authority once: http://cdvms-server.local/ca.crt (steps in docs/DEPLOY.md).
+# Each device trusts the authority once: http://pcd-support-units-server.local/ca.crt (steps in docs/DEPLOY.md).
 {
+	# The plain-HTTP block below serves the CA certificate and does its own redirect; Caddy's automatic one would hide /ca.crt.
+	auto_https disable_redirects
 	pki {
 		ca local {
 			name "CDVMS Local CA"
@@ -22,7 +24,7 @@ http:// {
 	}
 }
 
-{$SITE_HOSTS:cdvms-server.local, localhost} {
+{$SITE_HOSTS:pcd-support-units-server.local, localhost} {
 	tls internal
 	encode zstd gzip
 	request_body {

@@ -8,6 +8,10 @@ import { REPORTS, buildReport, isReportKey, reportsFor } from '@/lib/reports';
 import { getMe } from '@/lib/auth';
 import { getStations } from '@/lib/queries';
 
+// Codes, plates, phone numbers and letter numbers must keep their own left-to-right order inside Arabic text (bidi would reverse the groups).
+const LTR = new Set(['code', 'plate', 'vin', 'ws_phone', 'number', 'by']);
+// Short values stay on one line; long free text may break anywhere so one long token can never push columns off the page.
+const SHORT = new Set(['code', 'plate', 'vin', 'ws_phone', 'number', 'date', 'state', 'status', 'year']);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function generateMetadata({ params }: { params: Promise<{ key: string }> }) {
@@ -36,7 +40,7 @@ export default async function ReportView({ params, searchParams }: { params: Pro
         </div>
       </div>
 
-      <article className="rpt">
+      <article className={`rpt${r.sections.some(x => x.columns.length > 8) ? " rpt-wide" : ""}`}>
         <header className="rpt-h">
           <div className="rpt-org">
             <img src="/logo.png" alt="شعار الدفاع المدني الفلسطيني" width={64} height={69} />
@@ -62,7 +66,7 @@ export default async function ReportView({ params, searchParams }: { params: Pro
                 <thead><tr><th className="num">#</th>{s.columns.map(c => <th key={c.key} className={c.num ? 'num' : undefined}>{c.label}</th>)}</tr></thead>
                 <tbody>
                   {s.rows.map((row, j) => (
-                    <tr key={j}><td className="num">{j + 1}</td>{s.columns.map(c => <td key={c.key} className={c.num ? 'num' : undefined}>{row[c.key]}</td>)}</tr>
+                    <tr key={j}><td className="num">{j + 1}</td>{s.columns.map(c => <td key={c.key} className={c.num ? 'num' : SHORT.has(c.key) ? 'nw' : undefined}>{LTR.has(c.key) ? <bdi dir="ltr">{row[c.key]}</bdi> : row[c.key]}</td>)}</tr>
                   ))}
                 </tbody>
               </table>

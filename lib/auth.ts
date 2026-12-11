@@ -6,14 +6,17 @@ import { asClaims, type Claims, type Tx } from '@/lib/db';
 import { SESSION_COOKIE, claimsFor } from '@/lib/session';
 
 export type Role = 'admin' | 'unit_manager';
-export type Me = { id: string; email: string; name: string | null; role: Role; stationId: string | null };
+/** `isMain`: the Main Administrator, the only account that manages passwords. */
+export type Me = { id: string; email: string; name: string | null; role: Role; stationId: string | null; isMain: boolean };
 export const ROLE_LABEL: Record<Role, string> = { admin: 'مدير النظام', unit_manager: 'مدير وحدة' };
+/** The role as shown to people: the Main Administrator is named as such. */
+export const roleLabel = (me: Pick<Me, 'role' | 'isMain'>) => (me.isMain ? 'المدير الرئيسي' : ROLE_LABEL[me.role]);
 
 /** Reads the role from app_metadata, which only a system admin can change (admin_save_user). */
-export function roleOf(meta: unknown): { role: Role; stationId: string | null } | null {
-  const m = (meta ?? {}) as { role?: string; station_id?: string };
-  if (m.role === 'admin') return { role: 'admin', stationId: null };
-  if (m.role === 'unit_manager' && m.station_id) return { role: 'unit_manager', stationId: m.station_id };
+export function roleOf(meta: unknown): { role: Role; stationId: string | null; isMain: boolean } | null {
+  const m = (meta ?? {}) as { role?: string; station_id?: string; main?: boolean };
+  if (m.role === 'admin') return { role: 'admin', stationId: null, isMain: m.main === true };
+  if (m.role === 'unit_manager' && m.station_id) return { role: 'unit_manager', stationId: m.station_id, isMain: false };
   return null;
 }
 
@@ -34,6 +37,13 @@ export async function withUser<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
   const c = await getClaims();
   if (!c || !roleOf(c.app_metadata)) redirect('/login');
   return asClaims(c, fn);
+}
+
+/** Pages only the Main Administrator may see (password management): everyone else gets a 404. */
+export async function requireMain(): Promise<Me> {
+  const me = await getMe();
+  if (!me?.isMain) notFound();
+  return me;
 }
 
 /** Admin-only pages: unit managers get a 404 rather than a hint that the page exists. */

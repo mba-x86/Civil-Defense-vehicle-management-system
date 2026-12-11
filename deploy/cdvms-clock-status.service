@@ -1,0 +1,7 @@
+[Unit]
+Description=CDVMS: write the clock status file for the dashboard
+
+[Service]
+Type=oneshot
+Environment=STATUS_DIR=__DIR__/data/status
+ExecStart=__DIR__/deploy/clock-status.sh

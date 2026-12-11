@@ -12,6 +12,8 @@ export function VehicleForm({ vehicle, types, stations, lockedStation }: { vehic
   return (
     <FormShell action={saveVehicle} id={v?.id} submitLabel={v ? 'حفظ التعديلات' : 'إضافة المركبة'} cancelHref={v ? `/vehicles/${v.id}` : '/vehicles'} framed
       note={!v ? 'تضاف المركبة كـ«جاهزة»، وتتغير حالتها تلقائياً عند الإرسال للصيانة.' : v.status === 'maintenance' ? 'المركبة في الصيانة؛ حالتها تتغير من صفحة الصيانة.' : undefined}>
+      {/* Optimistic lock: a save is refused when someone else changed this vehicle after the page was opened. */}
+      {v?.updated_at && <input type="hidden" name="version" value={v.updated_at} />}
       {managerNoTypes && <div className="fs"><div className="callout c-warn"><div><h3>لا توجد أنواع مركبات بعد</h3><p className="sub">تواصل مع مدير النظام لإضافة أنواع المركبات.</p></div></div></div>}
       {noRefs && !lockedStation && (
         <div className="fs"><div className="callout c-warn"><div><h3>أكمل البيانات الأساسية أولاً</h3>

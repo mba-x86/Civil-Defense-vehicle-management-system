@@ -6,10 +6,12 @@ export type VehicleType = RefRow & { description: string | null };
 export type Station = RefRow & { governorate: string | null; phone: string | null };
 
 export type Vehicle = {
-  id: string; code: string; plate: string | null; vin: string | null; make: string | null; model: string | null;
+  id: string; updated_at?: string; code: string; plate: string | null; vin: string | null; make: string | null; model: string | null;
   year: number | null; fuel: string | null; mileage_km: number | null; equipment: string | null; notes: string | null;
   type_id: string; station_id: string; status: VehicleStatus; is_running: boolean;
   insurance_expiry: string | null; license_expiry: string | null; next_service_date: string | null;
+  /** Archived vehicles keep their whole history but leave the operational fleet. */
+  archived_at?: string | null; archived_by?: string | null; archive_reason?: string | null;
 };
 export type VehicleRow = Vehicle & { vehicle_types: { name: string } | null; stations: { name: string } | null };
 

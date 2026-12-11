@@ -15,7 +15,7 @@ COPY --from=build --chown=app:app /app/.next/standalone ./
 COPY --from=build --chown=app:app /app/.next/static ./.next/static
 COPY --from=build --chown=app:app /app/public ./public
 # Migration runner (one-shot «migrate» service) and the SQL it applies.
-COPY --from=build --chown=app:app /app/scripts/migrate.mjs ./scripts/migrate.mjs
+COPY --from=build --chown=app:app /app/scripts/migrate.mjs /app/scripts/sweep-orphans.mjs /app/scripts/reset-main-password.mjs ./scripts/
 COPY --from=build --chown=app:app /app/db ./db
 COPY --from=build --chown=app:app /app/node_modules/postgres ./node_modules/postgres
 USER app

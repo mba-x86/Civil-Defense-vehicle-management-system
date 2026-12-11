@@ -4,11 +4,12 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { cookies, headers } from 'next/headers';
 import { getMe, roleOf, withUser } from '@/lib/auth';
-import { attempt, type Tx } from '@/lib/db';
+import { attempt, db, type Tx } from '@/lib/db';
 import { objectSize, removeObjects } from '@/lib/files';
 import { fileSig } from '@/lib/queries';
+import { clientIp, loginFailed, loginSucceeded, loginWait, withLoginSlot } from '@/lib/ratelimit';
 import { SESSION_COOKIE, cookieOptions, createSession, destroySession, verifyPassword } from '@/lib/session';
-import { ALLOWED_MIME, MAX_FILE, MAX_FILES, fieldErrors, finishSchema, letterSchema, parseFiles, newWorkshopSchema, refSchemas, sendSchema, vehicleSchema } from '@/lib/schemas';
+import { ALLOWED_MIME, MAX_FILE, MAX_FILES, PHOTO_MIME, PHOTO_SIDES, fieldErrors, finishSchema, letterSchema, parseFiles, newWorkshopSchema, photoSchema, refSchemas, sendSchema, vehicleSchema, type PhotoMeta, type PhotoSide } from '@/lib/schemas';
 import type { FormState } from '@/lib/types';
 
 const REF_PATH = { vehicle_types: '/types', stations: '/stations', workshops: '/workshops' } as const;
@@ -22,6 +23,15 @@ function raw(fd: FormData): Record<string, string> {
 
 /** Maps Postgres errors to messages a station officer can act on. */
 function dbMessage(error: { code?: string; message: string }): string {
+  // Rules enforced by database triggers (migration 0016) get their own wording.
+  if (error.message.includes('vehicle_in_maintenance')) return 'لا يمكن أرشفة أو حذف مركبة لها أمر صيانة مفتوح؛ أنهِ الأمر أو ألغِه أولاً';
+  if (error.message.includes('vehicle_has_history')) return 'لا يمكن حذف مركبة لها كتب أو سجل صيانة؛ أرشفها بدلاً من ذلك أو تواصل مع مدير النظام';
+  if (error.message.includes('vehicle_archived')) return 'هذه المركبة مؤرشفة، فلا يمكن تعديلها أو إضافة سجلات لها. ألغِ الأرشفة أولاً إذا لزم الأمر';
+  if (error.message.includes('reason_required')) return 'اكتب سبب الأرشفة (3 أحرف على الأقل)';
+  if (error.message.includes('already_archived')) return 'هذه المركبة مؤرشفة بالفعل';
+  if (error.message.includes('maintenance_state_mismatch')) return 'حالة المركبة تتعارض مع أمر الصيانة المفتوح؛ حدّث الصفحة وأعد المحاولة';
+  if (error.message.includes('letter_linked_to_order')) return 'لا يمكن نقل كتاب مرتبط بأمر صيانة إلى مركبة أخرى';
+  if (error.message.includes('letter_has_replies')) return 'لا يمكن تحويل كتاب صادر له ردود إلى وارد؛ احذف الردود أو انقلها أولاً';
   switch (error.code) {
     case '23505':
       return error.message.includes('one_open_order') || error.message.includes('already_in_maintenance')
@@ -34,17 +44,33 @@ function dbMessage(error: { code?: string; message: string }): string {
   }
 }
 
+/** Sign-ins go into the audit trail (failed attempts only for real accounts). A failure to record never blocks the sign-in itself. */
+async function recordLogin(action: 'login' | 'login_failed', email: string, userId: string | null, ip: string, ua: string | null) {
+  try {
+    const sql = db();
+    await sql`select audit_event(${action}::text, ${email}::text, ${userId}::uuid, ${sql.json({ ip, agent: ua?.slice(0, 160) ?? null })})`;
+  } catch (e) { console.error('[audit] could not record sign-in', (e as Error).message); }
+}
+
 export async function signIn(_: FormState, fd: FormData): Promise<FormState> {
   const email = String(fd.get('email') ?? '').trim().slice(0, 200);
   const password = String(fd.get('password') ?? '').slice(0, 200);
   if (!email || !password) return { error: 'أدخل البريد وكلمة المرور', values: { email } };
-  const claims = await verifyPassword(email, password);
+  const h = await headers();
+  const ip = clientIp(h);
+  const wait = loginWait(email, ip);
+  if (wait > 0) return { error: `محاولات دخول كثيرة. حاول بعد ${Math.ceil(wait / 60)} دقيقة`, values: { email } };
+  loginFailed(email, ip); // counted first (a parallel burst cannot slip through); a success gives it back below
+  const claims = await withLoginSlot(() => verifyPassword(email, password));
   if (!claims) {
+    await recordLogin('login_failed', email, null, ip, h.get('user-agent'));
     await new Promise(r => setTimeout(r, 400)); // slows down password guessing
     return { error: 'بيانات الدخول غير صحيحة', values: { email } };
   }
+  loginSucceeded(email, ip);
   if (!roleOf(claims.app_metadata)) return { error: 'هذا الحساب غير مفعّل. تواصل مع مدير النظام.', values: { email } };
-  const token = await createSession(claims.sub, (await headers()).get('user-agent'));
+  await recordLogin('login', email, claims.sub, ip, h.get('user-agent'));
+  const token = await createSession(claims.sub, h.get('user-agent'));
   (await cookies()).set(SESSION_COOKIE, token, cookieOptions());
   redirect('/');
 }
@@ -57,7 +83,7 @@ export async function signOut() {
 }
 
 export async function saveRef(table: string, _: FormState, fd: FormData): Promise<FormState> {
-  if (!(table in REF_PATH)) return { error: 'طلب غير صالح' };
+  if (!Object.hasOwn(REF_PATH, table)) return { error: 'طلب غير صالح' };
   if ((await getMe())?.role !== 'admin') return { error: 'هذا الإجراء لمدير النظام فقط' };
   const t = table as RefTable;
   const values = raw(fd);
@@ -66,16 +92,20 @@ export async function saveRef(table: string, _: FormState, fd: FormData): Promis
   const id = values.id;
   if (id && !UUID_RE.test(id)) return { error: 'طلب غير صالح', values };
   const payload = parsed.data as Record<string, unknown>; // validated by the table's own schema above
-  const { error } = await withUser(tx => attempt(tx, tx => id
-    ? tx`update ${tx(t)} set ${tx(payload)} where id = ${id}`
-    : tx`insert into ${tx(t)} ${tx(payload)}`));
+  const { error } = await withUser(async tx => {
+    const r = await attempt(tx, tx => id
+      ? tx`update ${tx(t)} set ${tx(payload)} where id = ${id}`
+      : tx`insert into ${tx(t)} ${tx(payload)}`);
+    if (!r.error && id && t === 'workshops') await tx`update maintenance_orders set workshop = ${String((payload as { name?: string }).name ?? '')} where workshop_id = ${id}`;
+    return r;
+  });
   if (error) return { error: dbMessage(error), values };
   revalidatePath(REF_PATH[t]);
   return { done: true };
 }
 
 export async function deleteRef(table: string, fd: FormData): Promise<void> {
-  if (!(table in REF_PATH)) return;
+  if (!Object.hasOwn(REF_PATH, table)) return;
   if ((await getMe())?.role !== 'admin') return;
   const t = table as RefTable;
   const id = String(fd.get('id') ?? '');
@@ -98,33 +128,117 @@ export async function saveVehicle(_: FormState, fd: FormData): Promise<FormState
   if (id && !UUID_RE.test(id)) return { error: 'طلب غير صالح', values };
   const res = await withUser(async tx => {
     if (id) {
-      const [current] = await tx<{ status: string }[]>`select status from vehicles where id = ${id}`;
+      const [current] = await tx<{ status: string }[]>`select status from vehicles where id = ${id} for update`;
       // Status is owned by the maintenance workflow while a vehicle is in the workshop.
       // Outside maintenance the running flag follows the status (ready = running, out of service = stopped).
       const patch = current?.status === 'maintenance'
         ? { ...parsed.data, status: 'maintenance' as const }
         : { ...parsed.data, is_running: parsed.data.status === 'ready' };
-      const r = await attempt(tx, tx => tx`update vehicles set ${tx(patch)} where id = ${id}`);
-      return r.error ? { error: r.error } : { id };
+      // Only if nobody changed the vehicle since the form was opened (version = its updated_at), so one admin's save never
+      // silently overwrites another's.
+      const version = values.version || null;
+      const r = await attempt(tx, tx => version
+        ? tx`update vehicles set ${tx(patch)} where id = ${id} and updated_at = ${version}::timestamptz`
+        : tx`update vehicles set ${tx(patch)} where id = ${id}`);
+      if (r.error) return { error: r.error };
+      return version && r.data.count === 0 ? { conflict: true as const } : { id };
     }
     const r = await attempt(tx, tx => tx<{ id: string }[]>`insert into vehicles ${tx({ ...parsed.data, is_running: parsed.data.status === 'ready' })} returning id`);
     return r.error ? { error: r.error } : { id: r.data[0].id };
   });
+  if ('conflict' in res) return { error: 'تم تعديل هذه المركبة من مستخدم آخر أو تغيّرت حالتها أثناء فتح النموذج. حدّث الصفحة وأعد إدخال تعديلاتك.', values };
   if ('error' in res) return { error: dbMessage(res.error!), values };
   revalidatePath('/', 'layout');
   redirect(`/vehicles/${res.id}`);
 }
 
+// ───────── Vehicle photos: four views (front, back, right, left), one photo each, optional ─────────
+
+/** Upload token for one vehicle photo (any signed-in role; saving it still goes through the vehicle's RLS). */
+export async function signPhotoUpload(vehicleId: string, file: { type: string; size: number }):
+  Promise<{ path: string; token: string } | { error: string }> {
+  if (!UUID_RE.test(vehicleId)) return { error: 'طلب غير صالح' };
+  if (!(PHOTO_MIME as readonly string[]).includes(file.type)) return { error: 'النوع غير مدعوم (JPG أو PNG أو WebP)' };
+  if (file.size > MAX_FILE) return { error: 'الصورة أكبر من 10 ميغابايت' };
+  if (!(await getMe())) return { error: 'انتهت الجلسة، سجّل الدخول من جديد' };
+  const [seen] = await withUser(tx => tx`select 1 from vehicles where id = ${vehicleId}`);
+  if (!seen) return { error: 'المركبة غير موجودة أو لا تملك صلاحية عليها' };
+  const exp = Math.floor(Date.now() / 1000) + 900;
+  const path = `vehicles/${vehicleId}/${crypto.randomUUID()}.${EXT[file.type]}`;
+  return { path, token: `${exp}.${fileSig('put', path, exp)}` };
+}
+
+/** Saves the photo of one view. A view holds one photo: a new one replaces the old (whose file is removed once saved). */
+export async function addPhoto(vehicleId: string, side: PhotoSide, photo: PhotoMeta): Promise<{ id: string } | { error: string }> {
+  const parsed = photoSchema.safeParse(photo);
+  if (!UUID_RE.test(vehicleId) || !(PHOTO_SIDES as readonly string[]).includes(side) || !parsed.success || !parsed.data.path.startsWith(`vehicles/${vehicleId}/`)) return { error: 'طلب غير صالح' };
+  const size = await objectSize(parsed.data.path);
+  if (size === null) return { error: 'تعذّر العثور على الصورة المرفوعة، أعد رفعها' };
+  let referenced = false;
+  let replaced: string | null = null;
+  const res = await withUser(async tx => {
+    // A path that already belongs to a photo is never deleted by a failed attempt to add it again.
+    const [already] = await tx`select 1 from vehicle_photos where path = ${parsed.data.path}`;
+    if (already) { referenced = true; return { error: 'هذه الصورة مضافة مسبقاً' }; }
+    // FOR UPDATE: two uploads for the same view at once must not both succeed.
+    const [v] = await tx<{ id: string }[]>`select id from vehicles where id = ${vehicleId} for update`;
+    if (!v) return { error: 'المركبة غير موجودة أو لا تملك صلاحية عليها' };
+    const old = await tx<{ path: string }[]>`delete from vehicle_photos where vehicle_id = ${vehicleId} and side = ${side} returning path`;
+    const r = await attempt(tx, tx => tx<{ id: string }[]>`insert into vehicle_photos (vehicle_id, side, path, size, mime) values (${vehicleId}, ${side}, ${parsed.data.path}, ${size}, ${parsed.data.mime}) returning id`);
+    if (r.error) throw new Error('rollback');   // keeps the old photo when the new one cannot be saved
+    replaced = old[0]?.path ?? null;
+    return { id: r.data[0].id };
+  }).catch((e: Error) => (e.message === 'rollback' ? { error: 'تعذّر حفظ الصورة، أعد المحاولة' } : Promise.reject(e)));
+  if ('error' in res) { if (!referenced) await removeObjects([parsed.data.path]); return res; }
+  if (replaced) await removeObjects([replaced]);
+  revalidatePath(`/vehicles/${vehicleId}`);
+  return res;
+}
+
+export async function deletePhoto(vehicleId: string, photoId: string): Promise<{ error?: string }> {
+  if (!UUID_RE.test(vehicleId) || !UUID_RE.test(photoId)) return { error: 'طلب غير صالح' };
+  const gone = await withUser(tx => tx<{ path: string }[]>`delete from vehicle_photos where id = ${photoId} and vehicle_id = ${vehicleId} returning path`);
+  if (gone.length === 0) return { error: 'الصورة غير موجودة أو لا تملك صلاحية عليها' };
+  await removeObjects(gone.map(g => g.path));
+  revalidatePath(`/vehicles/${vehicleId}`);
+  return {};
+}
+
+/** Archiving (reversible) removes one from the operational fleet and freezes it, with its whole history kept and readable. */
+export async function archiveVehicle(fd: FormData): Promise<void> {
+  const id = String(fd.get('id') ?? '');
+  const reason = String(fd.get('reason') ?? '').trim().slice(0, 500);
+  if (!UUID_RE.test(id)) redirect('/vehicles');
+  const { error } = await withUser(tx => attempt(tx, tx => tx`select archive_vehicle(${id}::uuid, ${reason}::text)`));
+  revalidatePath('/', 'layout');
+  if (error) redirect(`/vehicles/${id}?error=${encodeURIComponent(dbMessage(error))}`);
+  redirect(`/vehicles/${id}`);
+}
+
+export async function unarchiveVehicle(fd: FormData): Promise<void> {
+  const id = String(fd.get('id') ?? '');
+  if (!UUID_RE.test(id)) redirect('/vehicles');
+  const { error } = await withUser(tx => attempt(tx, tx => tx`select unarchive_vehicle(${id}::uuid)`));
+  revalidatePath('/', 'layout');
+  if (error) redirect(`/vehicles/${id}?error=${encodeURIComponent(dbMessage(error))}`);
+  redirect(`/vehicles/${id}`);
+}
+
+/** Permanent deletion (archiving is the reversible alternative). Files are removed after the database has committed;
+ *  the deleted rows stay readable in the audit trail. */
 export async function deleteVehicle(fd: FormData): Promise<void> {
   const id = String(fd.get('id') ?? '');
   if (!UUID_RE.test(id)) redirect('/vehicles');
-  const files = await withUser(async tx => {
-    const paths = await tx<{ path: string }[]>`select f.path from letter_files f join letters l on l.id = f.letter_id where l.vehicle_id = ${id}`;
+  const res = await withUser(async tx => {
+    const paths = await tx<{ path: string }[]>`
+      select f.path from letter_files f join letters l on l.id = f.letter_id where l.vehicle_id = ${id}
+      union all select path from vehicle_photos where vehicle_id = ${id}`;
     const r = await attempt(tx, tx => tx`delete from vehicles where id = ${id}`);
-    return r.error ? { error: r.error } : { paths: paths.map(p => p.path) };
+    if (r.error) return { error: r.error };
+    return r.data.count === 0 ? { error: { code: '42501', message: '' } } : { paths: paths.map(p => p.path) };
   });
-  if ('error' in files) redirect(`/vehicles/${id}?error=${encodeURIComponent(dbMessage(files.error!))}`);
-  await removeObjects(files.paths);
+  if ('error' in res) redirect(`/vehicles/${id}?error=${encodeURIComponent(dbMessage(res.error!))}`);
+  await removeObjects(res.paths);
   revalidatePath('/', 'layout');
   redirect('/vehicles');
 }
