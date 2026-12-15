@@ -32,24 +32,46 @@ async function shrink(file: File): Promise<File> {
   } catch { return file; }
 }
 
-/** Line drawings that show which view a slot is for (right and left are mirror images). */
-function Outline({ side }: { side: PhotoSide }) {
-  const common = { fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
+/**
+ * Which view a slot is for, drawn like the views of a technical sheet: the cab from the front, the tank body from behind with
+ * its ladder and hose reel, and the side views with the cab on the side the vehicle faces (اليسار is the mirror of اليمين).
+ */
+export function ViewIcon({ side, className = 'ps-sil' }: { side: PhotoSide; className?: string }) {
+  const line = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
+  const soft = { opacity: 0.5 } as const;
   return (
-    <svg className="ps-sil" viewBox="0 0 120 72" aria-hidden="true" {...common}>
-      <path d="M6 64h108" opacity=".5" />
+    <svg className={className} viewBox="0 0 120 80" aria-hidden="true" {...line}>
+      <path d="M4 74h112" {...soft} />
       {side === 'front' && <>
-        <path d="M32 14h56l8 22v22H24V36z" /><path d="M37 21h46l4 13H33z" /><path d="M44 8h32" /><circle cx="37" cy="45" r="4" /><circle cx="83" cy="45" r="4" /><path d="M50 47h20M50 52h20" />
-        <rect x="18" y="52" width="9" height="12" rx="2" /><rect x="93" y="52" width="9" height="12" rx="2" />
+        <rect x="45" y="8" width="30" height="4" rx="1.5" />
+        <path d="M35 14h50a5 5 0 0 1 5 5v41H30V19a5 5 0 0 1 5-5z" />
+        <path d="M37 21h46l-2 15H39z" />
+        <path d="M30 24h-6v12M90 24h6v12" /><rect x="20" y="26" width="5" height="11" rx="1.5" /><rect x="95" y="26" width="5" height="11" rx="1.5" />
+        <rect x="45" y="42" width="30" height="13" rx="1.5" /><path d="M48 46.5h24M48 50.5h24" {...soft} />
+        <path d="M34 43l7 2v6h-7zM86 43l-7 2v6h7z" />
+        <rect x="28" y="60" width="64" height="5" rx="1.5" />
+        <rect x="32" y="65" width="11" height="9" rx="2" /><rect x="77" y="65" width="11" height="9" rx="2" />
       </>}
       {side === 'back' && <>
-        <path d="M26 10h68v48H26z" /><path d="M60 10v48" /><path d="M26 34h68" opacity=".6" /><rect x="30" y="42" width="8" height="6" rx="1" /><rect x="82" y="42" width="8" height="6" rx="1" />
-        <path d="M22 58h76" /><rect x="18" y="52" width="9" height="12" rx="2" /><rect x="93" y="52" width="9" height="12" rx="2" />
+        <path d="M30 22h-6v12M90 22h6v12" {...soft} /><rect x="20" y="24" width="5" height="10" rx="1.5" {...soft} /><rect x="95" y="24" width="5" height="10" rx="1.5" {...soft} />
+        <rect x="31" y="12" width="58" height="44" rx="20" />
+        <path d="M78 6v52M85 6v52M78 14h7M78 22h7M78 30h7M78 38h7M78 46h7" {...soft} />
+        <circle cx="58" cy="46" r="6" /><circle cx="58" cy="46" r="2" />
+        <rect x="27" y="56" width="66" height="7" rx="1.5" /><rect x="31" y="58" width="9" height="3" rx="1" /><rect x="80" y="58" width="9" height="3" rx="1" />
+        <rect x="30" y="63" width="14" height="11" rx="2" /><rect x="76" y="63" width="14" height="11" rx="2" />
       </>}
       {(side === 'right' || side === 'left') && (
         <g transform={side === 'left' ? 'translate(120 0) scale(-1 1)' : undefined}>
-          <path d="M8 56V16h58v8h25l15 17v15z" /><path d="M72 28h16l8 11H72z" /><path d="M20 24h38M20 32h38" opacity=".6" />
-          <circle cx="30" cy="57" r="8" /><circle cx="90" cy="57" r="8" />
+          <rect x="8" y="24" width="68" height="30" rx="13" />
+          <path d="M15 24v-7h54v7M33 17v7M51 17v7" {...soft} />
+          <path d="M28 54v-30M56 54v-30" {...soft} />
+          <path d="M5 58h106" />
+          <path d="M82 58V19a3 3 0 0 1 3-3h16a3 3 0 0 1 2.8 2l7.2 18v22" />
+          <path d="M88 21h11l5 12H88z" /><path d="M86 40h4" {...soft} />
+          <rect x="58" y="56" width="14" height="8" rx="1.5" {...soft} />
+          <circle cx="22" cy="66" r="8" /><circle cx="22" cy="66" r="2.5" />
+          <circle cx="42" cy="66" r="8" /><circle cx="42" cy="66" r="2.5" />
+          <circle cx="97" cy="66" r="8" /><circle cx="97" cy="66" r="2.5" />
         </g>
       )}
     </svg>
@@ -132,10 +154,10 @@ export function VehiclePhotos({ vehicleId, initial, readOnly = false }: {
                     <img src={url} alt={`صورة المركبة من ${PHOTO_LABEL[k]}`} />
                   </button>
                 ) : readOnly ? (
-                  <div className="ps-add ps-none"><Outline side={k} /><span>لا صورة</span></div>
+                  <div className="ps-add ps-none"><ViewIcon side={k} /><span>لا صورة</span></div>
                 ) : (
                   <button type="button" className="ps-add" onClick={() => inputs.current[k]?.click()} aria-label={`إضافة صورة من ${PHOTO_LABEL[k]}`}>
-                    <Outline side={k} />
+                    <ViewIcon side={k} />
                     <span className="ps-plus"><Icon name="plus" size={16} />إضافة صورة</span>
                   </button>
                 )}
@@ -156,7 +178,7 @@ export function VehiclePhotos({ vehicleId, initial, readOnly = false }: {
                   </div>
                 )}
               </div>
-              <b className="ps-lbl">{PHOTO_LABEL[k]}</b>
+              <b className="ps-lbl"><ViewIcon side={k} className="ps-lbl-i" />{PHOTO_LABEL[k]}</b>
               {errs[k] && <p role="alert" className="err">{errs[k]}</p>}
               {!readOnly && <input ref={el => { inputs.current[k] = el; }} type="file" hidden accept={PHOTO_MIME.join(',')}
                 onChange={e => { void pick(k, e.target.files?.[0]); e.target.value = ''; }} />}

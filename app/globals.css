@@ -923,10 +923,10 @@ html[data-nav=collapsed] .sb-me { display: none; }
 .au-f form, form.au-f { flex-wrap: wrap; }
 @media (max-width: 640px) { .au-w { margin-inline-start: 0; flex-basis: 100%; } .au-f { min-width: 0; } }
 
-/* Vehicle photos: the four views in a 2×2 sheet (front · back / right · left), like a technical drawing */
+/* Vehicle photos: the four views side by side in one row (front · back · right · left); a sideways-scrolling row on phones */
 .ps-meta { margin: 0 0 12px; font-size: 13px; color: var(--tx2); } .ps-meta b { color: var(--tx); font-weight: 600; }
-.ps-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 16px; direction: ltr; max-width: 640px; margin-inline: auto; }
-.ps-slot { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; direction: rtl; }
+.ps-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.ps-slot { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; }
 .ps-box { position: relative; width: 100%; aspect-ratio: 4 / 3; border-radius: var(--r-lg); overflow: hidden; border: 1.5px dashed var(--bd-strong); background: var(--muted); transition: border-color var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease); }
 .ps-slot.has .ps-box { border: 1px solid var(--bd); background: #fff; }
 .ps-slot.is-drag .ps-box { border-color: var(--primary); background: var(--info-bg); box-shadow: 0 0 0 3px rgba(15, 90, 160, .15); }
@@ -935,9 +935,11 @@ html[data-nav=collapsed] .sb-me { display: none; }
 .ps-add { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 10px; border: 0; background: transparent; color: var(--tx3); font: inherit; cursor: pointer; transition: color var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease); }
 .ps-add:hover, .ps-add:focus-visible { color: var(--primary); background: var(--info-bg); }
 .ps-none { cursor: default; font-size: 13px; } .ps-none:hover { color: var(--tx3); background: transparent; }
-.ps-sil { width: 58%; max-width: 170px; height: auto; flex: none; }
+.ps-sil { width: 72%; max-width: 180px; height: auto; flex: none; }
 .ps-plus { display: inline-flex; align-items: center; gap: 4px; padding: 4px 12px; border-radius: 999px; border: 1px solid currentColor; background: #fff; font-size: 12.5px; font-weight: 600; }
-.ps-lbl { font-size: 15px; font-weight: 700; }
+.ps-lbl { display: inline-flex; align-items: center; gap: 6px; font-size: 14.5px; font-weight: 700; }
+.ps-lbl-i { width: 32px; height: auto; color: var(--tx3); flex: none; stroke-width: 3; }
+.ps-slot.has .ps-lbl-i { color: var(--primary); }
 .ps-busy { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 8px; background: rgba(15, 23, 42, .6); color: #fff; font-size: 13px; }
 .ps-spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .35); border-top-color: #fff; animation: ps-rot .8s linear infinite; }
 @keyframes ps-rot { to { transform: rotate(360deg); } }
@@ -948,7 +950,10 @@ html[data-nav=collapsed] .sb-me { display: none; }
 @media (hover: none) { .ps-acts { opacity: 1; } }
 .ps-ask { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 8px; background: rgba(15, 23, 42, .85); color: #fff; font-size: 13.5px; font-weight: 600; text-align: center; }
 .ps-ask-b { display: inline-flex; gap: 8px; }
-@media (max-width: 520px) { .ps-grid { gap: 14px 10px; } .ps-plus { padding: 3px 8px; font-size: 12px; } }
+@media (max-width: 760px) {
+  .ps-grid { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(150px, 44%); gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; padding-bottom: 6px; }
+  .ps-slot { scroll-snap-align: start; } .ps-plus { padding: 3px 8px; font-size: 12px; }
+}
 
 /* Dashboard «الوثائق والمواعيد»: one chip per document (state on top, date underneath) */
 .dt-docs th:not(:first-child), .dt-docs td:not(:first-child) { width: 26%; }
