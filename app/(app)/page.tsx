@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { Hero } from '@/components/dashboard/Hero';
 import { Badge } from '@/components/Badge';
 import { Icon } from '@/components/Icon';
-import { KIND_LABEL, PRIORITY_LABEL, STAGES, WARN_DAYS, buildAlerts, daysSince, docLevel, groupAlerts, daysInWorkshop, formatDate, plural, todayISO } from '@/lib/domain';
+import { KIND_LABEL, PRIORITY_LABEL, STAGES, WARN_DAYS, buildAlerts, daysSince, docLevel, groupAlerts, daysInWorkshop, formatDate, plural, stationLabels, todayISO } from '@/lib/domain';
 import { getFleet, getLetters, getOpenOrders, getStations } from '@/lib/queries';
 import { getMe } from '@/lib/auth';
 import { getServerStatus, serverWarnings } from '@/lib/serverStatus';
@@ -22,6 +22,8 @@ export default async function Dashboard() {
   const critical = groups.filter(g => g.level === 'expired').length;
   const late = orders.filter(o => o.expected_date && o.expected_date < today).length;
   const byId = new Map(fleet.map(v => [v.id, v]));
+  // «وحدة دعم وإسناد الجنوب» → «الجنوب»: the shared words add nothing on every row.
+  const unitLabel = stationLabels(stations.map(s => s.name));
   const isLate = (o: (typeof orders)[number]) => !!o.expected_date && o.expected_date < today;
   const maintRows = [...orders].sort((a, b) => Number(isLate(b)) - Number(isLate(a)) || a.started_at.localeCompare(b.started_at));
   const docSummary = (['insurance', 'license', 'service'] as const).map(k => ({
@@ -120,16 +122,18 @@ export default async function Dashboard() {
                 <tbody>
                   {groups.map(g => {
                     const v = byId.get(g.vehicleId);
+                    // One chip per document: how far from the deadline (colour = expired / due soon), and the date itself underneath.
                     const cell = (iso: string | null | undefined, service = false) => {
                       const d = docLevel(iso ?? null, today);
-                      if (d.level === 'none') return <span className="dt-none">—</span>;
-                      if (d.level === 'ok') return <span className="dt-ok">ساري</span>;
-                      const txt = d.level === 'expired' ? `${service ? 'متأخرة' : 'منتهٍ'} منذ ${plural(d.days!)}` : d.days === 0 ? 'اليوم' : `خلال ${plural(d.days!)}`;
-                      return <span className={d.level === 'expired' ? 'dt-bad' : 'dt-warn'}>{txt}</span>;
+                      if (d.level === 'none') return <span className="dt-none">غير مسجّل</span>;
+                      if (d.level === 'ok') return <span className="dc dc-ok">ساري<small><bdi>{formatDate(iso ?? null)}</bdi></small></span>;
+                      const txt = d.level === 'expired' ? (d.days === 0 ? 'انتهى اليوم' : `منذ ${plural(d.days!)}`) : d.days === 0 ? 'اليوم' : `خلال ${plural(d.days!)}`;
+                      const what = d.level === 'expired' ? (service ? 'متأخرة' : 'منتهٍ') : (service ? 'مستحقة' : 'ينتهي');
+                      return <span className={`dc dc-${d.level}`} title={`${what} ${txt}`}><b>{txt}</b><small><bdi>{formatDate(iso ?? null)}</bdi></small></span>;
                     };
                     return (
                       <tr key={g.vehicleId}>
-                        <td data-l="المركبة"><Link href={`/vehicles/${g.vehicleId}`} className="code">{g.code}</Link><span className="dt-sub">{v?.stations?.name?.replace(/^مركز\s+/, '')}</span></td>
+                        <td data-l="المركبة"><Link href={`/vehicles/${g.vehicleId}`} className="code">{g.code}</Link><span className="dt-sub" title={v?.stations?.name}>{unitLabel.get(v?.stations?.name ?? '') ?? v?.stations?.name}</span></td>
                         <td data-l="التأمين">{cell(v?.insurance_expiry)}</td>
                         <td data-l="الترخيص">{cell(v?.license_expiry)}</td>
                         <td data-l="الصيانة الدورية">{v?.status === 'maintenance' ? <span className="dt-none">في الصيانة</span> : cell(v?.next_service_date, true)}</td>

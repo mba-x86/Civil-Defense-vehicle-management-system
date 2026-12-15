@@ -70,8 +70,9 @@ export async function signIn(_: FormState, fd: FormData): Promise<FormState> {
   loginSucceeded(email, ip);
   if (!roleOf(claims.app_metadata)) return { error: 'هذا الحساب غير مفعّل. تواصل مع مدير النظام.', values: { email } };
   await recordLogin('login', email, claims.sub, ip, h.get('user-agent'));
-  const token = await createSession(claims.sub, h.get('user-agent'));
-  (await cookies()).set(SESSION_COOKIE, token, cookieOptions());
+  const remember = fd.get('remember') === 'on';
+  const token = await createSession(claims.sub, h.get('user-agent'), remember);
+  (await cookies()).set(SESSION_COOKIE, token, cookieOptions(remember));
   redirect('/');
 }
 

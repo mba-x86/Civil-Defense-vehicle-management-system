@@ -10,11 +10,12 @@ const hash = (token: string) => createHash('sha256').update(token).digest('hex')
 /** The form in which a session token is stored (and compared) in the database. */
 export const tokenHash = hash;
 
-export const cookieOptions = () => ({
+/** `remember`: «تذكّرني على هذا الجهاز». Without it the cookie lives until the browser closes (and the session 12 hours at most). */
+export const cookieOptions = (remember = true) => ({
   httpOnly: true,
   sameSite: 'lax' as const,
   path: '/',
-  maxAge: SESSION_MAX_AGE,
+  ...(remember ? { maxAge: SESSION_MAX_AGE } : {}),
   // Set COOKIE_SECURE=true once the app is only reached over HTTPS (Cloudflare Tunnel, Caddy...).
   secure: process.env.COOKIE_SECURE === 'true',
 });
@@ -29,12 +30,13 @@ export async function verifyPassword(email: string, password: string): Promise<C
   return u ? toClaims({ id: u.o_id, email: u.o_email, app: u.o_app, meta: u.o_meta }) : null;
 }
 
-export async function createSession(userId: string, userAgent: string | null): Promise<string> {
+export async function createSession(userId: string, userAgent: string | null, remember = true): Promise<string> {
+  const lifetime = remember ? `${DAYS} days` : '12 hours';
   const token = randomBytes(32).toString('base64url');
   await db()`
     with gone as (delete from auth.sessions where not_after < now()),
     s as (insert into auth.sessions (user_id, token_hash, user_agent, not_after)
-      values (${userId}, ${hash(token)}, ${userAgent?.slice(0, 300) ?? null}, now() + make_interval(days => ${DAYS})))
+      values (${userId}, ${hash(token)}, ${userAgent?.slice(0, 300) ?? null}, now() + ${lifetime}::interval))
     update auth.users set last_sign_in_at = now() where id = ${userId}`;
   return token;
 }
