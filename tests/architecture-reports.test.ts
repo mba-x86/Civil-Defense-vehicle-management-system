@@ -25,9 +25,11 @@ const orders = [
     vehicles: { code: 'B2', plate: null, vehicle_types: { name: 'إطفاء' }, stations: { name: 'وحدة الوسط' } } },
 ];
 const letters = [
-  { id: 'l1', vehicle_id: 'v-A1', direction: 'out', number: '12', subject: 'طلب', recipient: null, letter_date: '2026-06-01', status: 'pending', reply_to: null, notes: null, created_at: '', vehicles: { code: 'A1' } },
-  { id: 'l2', vehicle_id: 'v-B1', direction: 'out', number: null, subject: 'طلب 2', recipient: 'جهة', letter_date: '2026-06-10', status: 'replied', reply_to: null, notes: null, created_at: '', vehicles: { code: 'B1' } },
-  { id: 'l3', vehicle_id: 'v-B1', direction: 'in', number: null, subject: 'رد', recipient: null, letter_date: '2026-06-11', status: 'received', reply_to: 'l2', notes: null, created_at: '', vehicles: { code: 'B1' } },
+  { id: 'l1', vehicle_id: 'v-A1', direction: 'out', number: '12', subject: 'طلب', recipient: null, letter_date: '2026-06-01', status: 'pending', reply_to: null, notes: null, created_at: '', vehicles: { code: 'A1', station_id: S1, archived_at: null } },
+  { id: 'l2', vehicle_id: 'v-B1', direction: 'out', number: null, subject: 'طلب 2', recipient: 'جهة', letter_date: '2026-06-10', status: 'replied', reply_to: null, notes: null, created_at: '', vehicles: { code: 'B1', station_id: S2, archived_at: null } },
+  { id: 'l3', vehicle_id: 'v-B1', direction: 'in', number: null, subject: 'رد', recipient: null, letter_date: '2026-06-11', status: 'received', reply_to: 'l2', notes: null, created_at: '', vehicles: { code: 'B1', station_id: S2, archived_at: null } },
+  // A pending letter of a vehicle archived since: not in the fleet, still its unit's letter (INT-05).
+  { id: 'l4', vehicle_id: 'v-Z9', direction: 'out', number: '40', subject: 'قديم', recipient: null, letter_date: '2026-05-01', status: 'pending', reply_to: null, notes: null, created_at: '', vehicles: { code: 'Z9', station_id: S2, archived_at: '2026-06-02T10:00:00Z' } },
 ];
 vi.mock('@/lib/queries', () => ({
   getFleet: async () => fleet, getOpenOrders: async () => orders, getLetters: async () => letters,
@@ -91,8 +93,15 @@ describe('buildReport – scoping', () => {
     expect(all.scope).toBe('كل الوحدات');
     expect((await R.buildReport('maintenance-open', S1)).count).toBe(0);
     expect((await R.buildReport('maintenance-open', S2)).count).toBe(1);
-    expect((await R.buildReport('letters-pending', S2)).count).toBe(0);
+    expect((await R.buildReport('letters-pending', S2)).count).toBe(1);
     expect((await R.buildReport('letters-pending', S1)).count).toBe(1);
+  });
+  it('per-unit letter reports add up to the all-units one, archived vehicles included, and mark them', async () => {
+    const all = await R.buildReport('letters-pending');
+    const sum = (await R.buildReport('letters-pending', S1)).count + (await R.buildReport('letters-pending', S2)).count;
+    expect(all.count).toBe(2);
+    expect(sum).toBe(all.count);
+    expect(col(all, 'code')).toContain('Z9 (مؤرشفة)');
   });
   it('an unknown station id falls back to every unit (not an empty/other scope)', async () => {
     expect((await R.buildReport('fleet', 'not-a-station')).count).toBe(7);

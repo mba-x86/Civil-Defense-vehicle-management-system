@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { Icon } from '@/components/Icon';
 import { BRAND } from '@/lib/brand';
-import { plural } from '@/lib/domain';
+import { fleetStats, plural } from '@/lib/domain';
 
 type Status = 'ready' | 'maintenance' | 'out_of_service';
 export type BoardVehicle = { status: Status; running: boolean };
@@ -41,20 +41,15 @@ function Gauge({ pct }: { pct: number }) {
 }
 
 export function Hero({ today, unit, canSend = true, vehicles, pendingLetters, outgoingLetters, oldestWait, lateOrders }: Props) {
-  const total = vehicles.length;
-  const ready = vehicles.filter(v => v.status === 'ready').length;
-  const maint = vehicles.filter(v => v.status === 'maintenance').length;
-  const out = vehicles.filter(v => v.status === 'out_of_service').length;
-  const running = vehicles.filter(v => v.running).length;
-  const maintRunning = vehicles.filter(v => v.status === 'maintenance' && v.running).length;
-  const pct = total ? Math.round((ready / total) * 100) : 0;
+  const { total, ready, maint, out, running, maintRunning, readyPct: pct } = fleetStats(vehicles);
   const v = verdict(pct, total);
 
   const stats = [
     { l: 'جاهزة للخدمة', n: ready, of: total, href: '/vehicles?status=ready', acc: 'var(--st-ready)',
       s: <>متاحة للمهام الآن</> },
-    { l: 'في الصيانة', n: maint, of: total, href: '/maintenance', acc: 'var(--st-maint)',
-      s: <><em>{maintRunning}</em> عاملة · {lateOrders ? <em className="c-late">{lateOrders} متأخرة</em> : 'لا تأخير'}</> },
+    // Maintenance orders are the admin's: a unit manager sees their vehicles in the workshop, not the orders or their lateness.
+    { l: 'في الصيانة', n: maint, of: total, href: canSend ? '/maintenance' : '/vehicles?status=maintenance', acc: 'var(--st-maint)',
+      s: <><em>{maintRunning}</em> عاملة{canSend && <> · {lateOrders ? <em className="c-late">{lateOrders} متأخرة</em> : 'لا تأخير'}</>}</> },
     { l: 'خارج الخدمة', n: out, of: total, href: '/vehicles?status=out_of_service', acc: 'var(--st-out)',
       s: <>{out ? 'متوقفة عن العمل' : 'لا مركبات متوقفة'}</> },
     { l: 'كتب بانتظار الرد', n: pendingLetters, of: outgoingLetters, href: '/letters?f=pending', acc: 'var(--info-bd)',

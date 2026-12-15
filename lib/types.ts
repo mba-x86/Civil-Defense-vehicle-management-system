@@ -19,9 +19,16 @@ export type OrderRow = {
   id: string; vehicle_id: string; kind: 'periodic' | 'corrective' | 'emergency';
   priority: 'normal' | 'high' | 'urgent'; description: string; workshop: string | null; workshop_id: string | null; workshops: Pick<Workshop, 'name' | 'phone' | 'address'> | null;
   expected_date: string | null; stage: number; started_at: string; finished_at: string | null;
-  running: boolean; letter_id: string | null; letters: { number: string | null; subject: string } | null; maintenance_stage_notes: StageNote[];
-  vehicles: { code: string; plate: string | null; vehicle_types: { name: string } | null; stations: { name: string } | null } | null;
+  running: boolean; letter_id: string | null; letters: { number: string | null; subject: string; direction: LetterDirection } | null; maintenance_stage_notes: StageNote[];
+  vehicles: { code: string; plate: string | null; archived_at: string | null; vehicle_types: { name: string } | null; stations: { name: string } | null } | null;
+  /** Status the vehicle had when it was sent (0023); restored if the order is cancelled. Null for orders opened before 0023. */
+  prior_status?: 'ready' | 'out_of_service' | null;
+  /** Start, stage moves, finish and reopen, oldest first (0023). Orders opened before 0023 have only a back-filled start/finish. */
+  events: StageEvent[];
+  /** Finished, the vehicle's latest order, nothing else open, vehicle not archived: the reopen button may show. */
+  can_reopen: boolean;
 };
+export type StageEvent = { event: 'start' | 'stage' | 'finish' | 'reopen'; stage: number; at: string; actor: string | null };
 
 export type FormState = { done?: boolean; error?: string; fieldErrors?: Record<string, string>; values?: Record<string, string> } | undefined;
 
@@ -33,7 +40,7 @@ export type Letter = {
   id: string; vehicle_id: string; direction: LetterDirection; number: string | null; subject: string; recipient: string | null; letter_date: string;
   status: LetterStatus; reply_to: string | null; notes: string | null; created_at: string;
 };
-export type LetterRow = Letter & { vehicles: { code: string; plate: string | null; vehicle_types: { name: string } | null; stations: { name: string } | null } | null };
+export type LetterRow = Letter & { vehicles: { code: string; plate: string | null; station_id: string; archived_at: string | null; vehicle_types: { name: string } | null; stations: { name: string } | null } | null };
 export type LetterRef = { id: string; number: string | null; subject: string; letter_date: string; direction: LetterDirection; status: LetterStatus };
 /** `parent`: the outgoing letter this reply answers. `replies`: every reply in the thread (to this letter, or to its parent when this is a reply). */
 export type LetterDetail = LetterRow & { letter_files: LetterFile[]; maintenance_orders: { id: string; finished_at: string | null }[]; parent: LetterRef | null; replies: LetterRef[] };

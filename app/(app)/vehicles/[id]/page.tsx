@@ -8,7 +8,7 @@ import { AuditEntry } from '@/components/audit/AuditEntry';
 import { ArchiveButton } from '@/components/vehicles/ArchiveButton';
 import { DetailField } from '@/components/DetailField';
 import { ParentLink } from '@/components/letters/ParentRef';
-import { StageNotesHistory } from '@/components/maintenance/StageNotes';
+import { StageNotesHistory, StageTimeline } from '@/components/maintenance/StageNotes';
 import { KindBadge, PriorityBadge } from '@/components/StatusBadges';
 import { archiveVehicle, deleteVehicle, unarchiveVehicle } from '@/lib/actions';
 import { runMeta, KIND_META, LETTER_META, letterKind, LEVEL_BADGE, STAGES, statusMeta, docLevel, docNote, formatDate, formatDateTime, todayISO } from '@/lib/domain';
@@ -132,9 +132,12 @@ export default async function VehicleDetails({ params, searchParams }: { params:
               <li key={o.id} className="li vh">
                 <div className="li-m">
                   <span className="vh-h"><KindBadge k={o.kind} /><PriorityBadge p={o.priority} />
-                    <span className="xs"><bdi>{formatDate(o.started_at)}</bdi> ← {o.finished_at ? <bdi>{formatDate(o.finished_at)}</bdi> : 'جارية'}{o.workshop ? ` · ${o.workshop}` : ''}</span></span>
+                    <span className="xs"><bdi>{formatDate(o.started_at)}</bdi> ← {o.finished_at ? <bdi>{formatDate(o.finished_at)}</bdi> : 'جارية'}
+                      {o.workshop_id ? <> · <Link href={`/workshops/${o.workshop_id}`}>{o.workshops?.name ?? o.workshop}</Link></> : o.workshop ? ` · ${o.workshop}` : ''}
+                      {o.letter_id && <> · <Link href={`/letters/${o.letter_id}`}>كتاب {o.letters?.number ? <bdi dir="ltr">{o.letters.number}</bdi> : `«${o.letters?.subject}»`}</Link></>}</span></span>
                   <ClampText text={o.description} />
                   <StageNotesHistory notes={o.maintenance_stage_notes ?? []} />
+                  <StageTimeline events={o.events ?? []} />
                 </div>
                 <Badge cls={o.finished_at ? 'b-ok' : 'b-warn'}>{o.finished_at ? 'مكتملة' : STAGES[o.stage - 1]}</Badge>
               </li>

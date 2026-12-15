@@ -9,6 +9,7 @@ import type { OrderRow } from '@/lib/types';
 /** Stage transitions are unchanged: ±1 via setStage, finish only from the last stage. */
 export function MaintenanceActions({ o }: { o: OrderRow }) {
   const last = o.stage === STAGES.length;
+  const reopened = o.events.some(e => e.event === 'finish');
   return (
     <div className="mc-actions">
       <div className="mc-main">
@@ -38,11 +39,12 @@ export function MaintenanceActions({ o }: { o: OrderRow }) {
         <button className="btn btn-s" type="submit">{o.running ? 'تسجيلها متوقفة' : 'تسجيلها عاملة'}</button>
       </form>
       <Link className="btn btn-t mc-nav" href={`/vehicles/${o.vehicle_id}`}>ملف المركبة</Link>
-      <form action={cancelMaintenance}>
+      {/* Only an order entered by mistake is deleted; one that was finished and reopened is history and is finished again instead (0023). */}
+      {!reopened && <form action={cancelMaintenance}>
         <input type="hidden" name="order_id" value={o.id} />
         <ConfirmButton className="btn btn-t" label="حذف الأمر" danger title={`حذف أمر صيانة ${o.vehicles?.code ?? ''}؟`}
-          confirmText="للأوامر المسجّلة بالخطأ: يُحذف الأمر وملاحظاته، وتعود المركبة «جاهزة». الورشة تبقى في الدليل." confirmLabel="حذف الأمر" />
-      </form>
+          confirmText={`للأوامر المسجّلة بالخطأ: يُحذف الأمر وملاحظاته، وتعود المركبة إلى حالتها قبل الإرسال («${o.prior_status === 'out_of_service' ? 'خارج الخدمة' : 'جاهزة'}»). الورشة تبقى في الدليل.`} confirmLabel="حذف الأمر" />
+      </form>}
     </div>
   );
 }

@@ -253,3 +253,10 @@ sudo docker compose run --rm -it migrate node scripts/reset-main-password.mjs
 ## 17. التشغيل مع النظام واسم السيرفر
 - اسم السيرفر على الشبكة: **pcd-support-units-server**، وعنوان المكتب: `https://pcd-support-units-server.local/`. `install.sh` بيضبط الاسم لحاله.
 - النظام مسجّل كخدمة (`cdvms.service`) وبيشتغل مع تشغيل السيرفر. الحالة: `systemctl status cdvms`. بعد التنصيب جرّب مرة: `sudo reboot` وتأكد إنو الموقع رجع يفتح.
+
+## 18. بعد تحديث كانون الأول 2026 (0021–0024): مدراء وحدات بلا وحدة
+التحديث 0022 بيمنع حذف وحدة إلها مدير وحدة. إذا كان في حسابات مدراء لوحدات انحذفت قبل هالتحديث، بيكتب تحذير بسجل `migrate` (ما بيعدّل الحسابات لحاله). للتحقق:
+```bash
+sudo docker compose logs migrate | grep -i "no longer exists"
+```
+الحل: من الإعدادات ← المستخدمون، افتح الحساب اللي وحدته مكتوب جنبها «وحدة محذوفة» واختار إله وحدة موجودة.

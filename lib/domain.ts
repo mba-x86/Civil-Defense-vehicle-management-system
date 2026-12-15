@@ -144,3 +144,23 @@ export function stationLabels(names: string[]): Map<string, string> {
   }
   return new Map(names.map((n, i) => [n, words[i].slice(k).join(' ') || n]));
 }
+
+export type FleetCounts = { total: number; ready: number; maint: number; out: number; running: number; maintRunning: number; readyPct: number };
+
+/** The one definition of fleet readiness used by the dashboard, the type breakdown and the reports:
+ *  the share of vehicles whose status is «جاهزة» (a vehicle in the workshop counts as not ready even while it still runs). */
+export function fleetStats(vehicles: { status: 'ready' | 'maintenance' | 'out_of_service'; running: boolean }[]): FleetCounts {
+  const s = { total: vehicles.length, ready: 0, maint: 0, out: 0, running: 0, maintRunning: 0, readyPct: 0 };
+  for (const v of vehicles) {
+    if (v.status === 'ready') s.ready++; else if (v.status === 'maintenance') s.maint++; else s.out++;
+    if (v.running) { s.running++; if (v.status === 'maintenance') s.maintRunning++; }
+  }
+  s.readyPct = s.total ? Math.round((s.ready / s.total) * 100) : 0;
+  return s;
+}
+
+/** A LIKE pattern for a user's search text: trimmed, capped at 80 characters, with %, _ and \ escaped. Null when empty. */
+export function likeNeedle(q: string | undefined | null): string | null {
+  const t = (q ?? '').trim().slice(0, 80);
+  return t ? `%${t.replace(/[\\%_]/g, '\\$&')}%` : null;
+}

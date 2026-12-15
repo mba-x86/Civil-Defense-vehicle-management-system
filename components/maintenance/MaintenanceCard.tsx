@@ -9,10 +9,11 @@ import { MaintenanceProgress } from '@/components/maintenance/MaintenanceProgres
 import { daysInWorkshop, daysUntil, formatDate, plural } from '@/lib/domain';
 import type { OrderRow, Workshop } from '@/lib/types';
 import { OrderWorkshop } from '@/components/maintenance/OrderWorkshop';
+import { OrderLetter, type LinkableLetter } from '@/components/maintenance/OrderLetter';
 
 /** Open work order: identity → progress + description → details → actions. */
 /** `manage`: system admin controls; unit managers see the order read-only. */
-export function MaintenanceCard({ o, today, manage = true, workshops = [] }: { o: OrderRow; today: string; manage?: boolean; workshops?: Workshop[] }) {
+export function MaintenanceCard({ o, today, manage = true, workshops = [], letters = [] }: { o: OrderRow; today: string; manage?: boolean; workshops?: Workshop[]; letters?: LinkableLetter[] }) {
   const due = o.expected_date ? daysUntil(o.expected_date, today) : null;
   const late = due !== null && due < 0;
   const v = o.vehicles;
@@ -52,7 +53,7 @@ export function MaintenanceCard({ o, today, manage = true, workshops = [] }: { o
             {o.expected_date && <bdi>{formatDate(o.expected_date)}</bdi>}
           </DetailField>
           <div className="df"><dt>الورشة</dt><dd><OrderWorkshop o={o} workshops={workshops} manage={manage} /></dd></div>
-          {o.letter_id && <DetailField label="الكتاب المرتبط"><Link href={`/letters/${o.letter_id}`}>{o.letters?.number ? <>رقم <bdi dir="ltr">{o.letters.number}</bdi></> : o.letters?.subject}</Link></DetailField>}
+          <OrderLetter o={o} letters={letters} manage={manage} />
         </dl>
       </div>
 

@@ -230,8 +230,34 @@ Each step is one migration (never editing an applied one) plus its app change an
 7. **Q7** Is there a real «cancelled» outcome for a work order, distinct from deleting a typo?
 8. **Q8** Should history keep the unit a vehicle belonged to at the time?
 
+## K. Fix status (applied 15 Dec 2026, migrations 0021–0024)
+
+| Issue | Status | Where |
+|---|---|---|
+| INT-01 general correspondence | **Open**: needs Q1 | — |
+| INT-02 forced «ready / running» | **Partly fixed.** Cancel restores the pre-maintenance status (`prior_status`). Finish still returns «جاهزة»: needs Q2 | 0023, `MaintenanceActions` |
+| INT-03 readiness formula | **Fixed** (one `fleetStats`). The definition is unchanged: needs Q3 | `lib/domain.ts`, Hero, dashboard, reports |
+| INT-04 archive freeze | **Fixed**: letters, scans, orders and notes frozen. Letter page read-only, edit page redirects | 0021, `letters/[id]` |
+| INT-05 archived letters in reports | **Fixed**: letter scope follows the letter's vehicle's unit, archived vehicles marked. Replies to archived vehicles are still refused: needs Q4 | `lib/reports.ts` |
+| INT-06 order ↔ letter | **Fixed for one letter**: attach, change or remove later; same-vehicle check; shown on the vehicle and letter pages. Several letters per order: needs Q5 | 0023, `OrderLetter` |
+| INT-07 reopening older orders | **Fixed** in the database and the UI (`can_reopen`) | 0023, maintenance page |
+| INT-08 stage history | **Fixed**: `maintenance_stage_events`, shown under each order. Free stage jumps remain: needs Q6 | 0023 |
+| INT-09 cancel deletes history | **Fixed minimum**: finished and reopened orders cannot be deleted. A «cancelled» state: needs Q7 | 0023 |
+| INT-10 unit deletion strands managers | **Fixed**: delete blocked, existing cases reported. `23503` message split | 0022, `dbMessage` |
+| INT-11 unit-manager maintenance card | **Fixed**: links to `/vehicles?status=maintenance`, no lateness line | Hero |
+| INT-12 letter search | **Fixed**: SQL search, Arabic folding, date range, 50 per page | `getLetterPage`, letters page |
+| INT-13 silent no-ops | **Fixed**: notes and scans report «already gone» or the database error | `lib/actions.ts` |
+| INT-14 audit gaps | **Fixed**: cascaded rows keep the vehicle; the filter finds deleted vehicles | 0024, `getAudit` |
+| INT-15 attribution follows current data | **Partly fixed**: workshop renames no longer rewrite orders of archived vehicles. Unit snapshot: needs Q8 | `saveRef` |
+| INT-16 historical reports | **Open**: needs Q8 | — |
+| INT-17 reply race | Not reproduced; unchanged | — |
+
+Verification: `npm run typecheck`; `npm test` (173 tests); every `db/tests/*.sql`, including the new `integrity_fixes.sql` (38 checks, 0 failed).
+A browser pass as the admin covered letter search, paging, the stale-page redirect, the read-only archived letter and its edit redirect, linking a letter
+from the maintenance card, the stage timeline and the dashboard cards.
+
 ## Not verified
 
-- Browser behaviour of INT-11 and the letter-page actions (INT-04) was derived from code, not clicked.
+- The unit-manager dashboard (INT-11) was checked in code only; the admin views were clicked (section K).
 - INT-17 race was not reproduced.
 - Deployment, backups, Cloudflare and USB paths were out of scope this time (covered by `REPORT-infra.md`).

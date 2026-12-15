@@ -6,7 +6,7 @@ import type { LetterFile } from '@/lib/types';
 const size = (n: number) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
 /** Scans of a letter: image thumbnails and PDF chips, opened in a new tab through short-lived signed URLs. */
-export function FileList({ files, urls, letterId }: { files: LetterFile[]; urls: Record<string, string>; letterId: string }) {
+export function FileList({ files, urls, letterId, readOnly = false }: { files: LetterFile[]; urls: Record<string, string>; letterId: string; readOnly?: boolean }) {
   if (files.length === 0) return <p className="empty-s"><Icon name="file" size={18} />لا ملفات مرفقة.</p>;
   return (
     <ul className="fl">
@@ -22,10 +22,10 @@ export function FileList({ files, urls, letterId }: { files: LetterFile[]; urls:
               {url ? <a href={url} target="_blank" rel="noopener noreferrer"><bdi>{f.name}</bdi></a> : <bdi>{f.name}</bdi>}
               <span className="xs">{f.mime === 'application/pdf' ? 'PDF' : 'صورة'} · {size(f.size)}</span>
             </span>
-            <form action={deleteLetterFile}>
+            {!readOnly && <form action={deleteLetterFile}>
               <input type="hidden" name="file_id" value={f.id} /><input type="hidden" name="letter_id" value={letterId} />
               <ConfirmButton className="btn btn-t btn-sm" label="حذف" danger title="حذف الملف؟" confirmText={`سيُحذف «${f.name}» نهائياً.`} confirmLabel="حذف الملف" />
-            </form>
+            </form>}
           </li>
         );
       })}

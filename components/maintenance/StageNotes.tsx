@@ -1,7 +1,7 @@
 import { Icon } from '@/components/Icon';
 import { addStageNote, deleteStageNote } from '@/lib/actions';
-import { STAGES, formatDate } from '@/lib/domain';
-import type { OrderRow, StageNote } from '@/lib/types';
+import { STAGES, formatDate, formatDateTime } from '@/lib/domain';
+import type { OrderRow, StageEvent, StageNote } from '@/lib/types';
 
 const byTime = (a: StageNote, b: StageNote) => a.created_at.localeCompare(b.created_at);
 
@@ -64,5 +64,25 @@ export function StageNotes({ o, readOnly }: { o: OrderRow; readOnly?: boolean })
         </details>
       )}
     </section>
+  );
+}
+
+const EVENT_LABEL = { start: 'بدء الأمر', finish: 'إنجاز', reopen: 'إعادة فتح' } as const;
+
+/** When the order entered each stage and who moved it (0023). Orders older than 0023 show only their start and finish. */
+export function StageTimeline({ events }: { events: StageEvent[] }) {
+  if (events.length < 2) return null;
+  return (
+    <details className="more st-tl">
+      <summary>مراحل الأمر ({events.length})</summary>
+      <ol className="st-tl-l">
+        {events.map((e, i) => (
+          <li key={i}>
+            <span>{e.event === 'stage' ? `→ ${STAGES[e.stage - 1]}` : EVENT_LABEL[e.event]}</span>
+            <span className="xs"><bdi>{formatDateTime(e.at)}</bdi>{e.actor ? <> · <bdi>{e.actor}</bdi></> : null}</span>
+          </li>
+        ))}
+      </ol>
+    </details>
   );
 }

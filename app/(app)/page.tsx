@@ -2,9 +2,10 @@ import Link from 'next/link';
 import { Hero } from '@/components/dashboard/Hero';
 import { Badge } from '@/components/Badge';
 import { Icon } from '@/components/Icon';
-import { KIND_LABEL, PRIORITY_LABEL, STAGES, WARN_DAYS, buildAlerts, daysSince, docLevel, groupAlerts, daysInWorkshop, formatDate, plural, stationLabels, todayISO } from '@/lib/domain';
+import { KIND_LABEL, PRIORITY_LABEL, STAGES, WARN_DAYS, buildAlerts, daysSince, docLevel, groupAlerts, daysInWorkshop, fleetStats, formatDate, plural, stationLabels, todayISO } from '@/lib/domain';
 import { getFleet, getLetters, getOpenOrders, getStations } from '@/lib/queries';
 import { getMe } from '@/lib/auth';
+import type { VehicleRow } from '@/lib/types';
 import { getServerStatus, serverWarnings } from '@/lib/serverStatus';
 
 export const metadata = { title: 'لوحة التحكم' };
@@ -31,14 +32,13 @@ export default async function Dashboard() {
     expired: alerts.filter(a => a.kind === k && a.level === 'expired').length,
     soon: alerts.filter(a => a.kind === k && a.level === 'soon').length,
   }));
-  const typeMap = new Map<string, { name: string; n: number; r: number; m: number; o: number }>();
+  const typeGroups = new Map<string, { status: VehicleRow['status']; running: boolean }[]>();
   for (const v of fleet) {
     const name = v.vehicle_types?.name ?? '—';
-    const t = typeMap.get(name) ?? { name, n: 0, r: 0, m: 0, o: 0 };
-    t.n++; if (v.status === 'ready') t.r++; else if (v.status === 'maintenance') t.m++; else t.o++;
-    typeMap.set(name, t);
+    typeGroups.set(name, [...(typeGroups.get(name) ?? []), { status: v.status, running: v.is_running }]);
   }
-  const byType = [...typeMap.values()].sort((a, b) => a.r / a.n - b.r / b.n || b.n - a.n);
+  const byType = [...typeGroups].map(([name, vs]) => { const s = fleetStats(vs); return { name, n: s.total, r: s.ready, m: s.maint, o: s.out }; })
+    .sort((a, b) => a.r / a.n - b.r / b.n || b.n - a.n);
 
   return (
     <>

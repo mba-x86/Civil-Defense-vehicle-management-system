@@ -85,3 +85,33 @@ The free gallery (any number of photos) was replaced by **four fixed views, one 
 (front and back on top, right and left below). Click a slot or drop a picture on it: it is uploaded and saved at once; a new photo **replaces** the old one of that view
 (the old file is removed). Each slot can be replaced or deleted (asks first). Archived vehicles show their photos read-only. Migration 0020 gave existing photos a view in the order
 they were added; a fifth or later photo is kept in the database and on disk but not shown.
+
+---
+
+## 5. Integrity fixes (Dec 2026, migrations 0021–0024)
+
+Fixes from `docs/audit/REPORT-integrity-2026-12.md` that needed no new business decision. Each one follows a rule already decided, or makes the
+database refuse a state the UI never meant to allow. The open questions (Q1–Q8 in that report) are **not** settled here.
+
+- **An archived vehicle's history is frozen (0021).** This completes decision 1: its letters, letter scans, maintenance orders and stage notes can no longer
+  be edited, added or deleted. Unarchiving the vehicle makes them editable again. The letter page of an archived vehicle opens read-only and says why.
+  Deleting the archived vehicle (permanent delete) still removes everything with it.
+- **A unit with unit managers cannot be deleted (0022).** Move or remove its managers first. Managers stranded by an earlier delete are reported once
+  when the update runs (`docs/DEPLOY.md` §18).
+- **Deleting a work order is for typos only (0023).** The vehicle returns to the status it had before it was sent («جاهزة» or «خارج الخدمة»), not always
+  «جاهزة». A finished order, or one that was finished and reopened, cannot be deleted: it is history. Finishing still returns the vehicle «جاهزة» (Q2 open).
+- **Only a vehicle's latest order can be reopened (0023)**, and only while nothing else is open and the vehicle is not archived. Reopening an older order
+  made the timeline overlap.
+- **Stage history is recorded (0023).** Every start, stage move, finish and reopen is stored with its time and the user who did it. The vehicle page shows it
+  under each order («مراحل الأمر»). Orders older than 0023 only have their start and finish. Stages may still move freely (Q6 open).
+- **A work order's letter can be attached, changed or removed later** from the maintenance card. Only letters of the same vehicle that are not on another
+  order can be chosen; the database refuses any other (0023). It is still one letter per order (Q5 open).
+- **Letters are searchable and paged.** Search covers number, subject, sender/recipient, notes and vehicle code or plate, and ignores hamza, taa marbuta and
+  digit forms. The list can be limited to a date range, with 50 letters per page.
+- **One readiness formula** (`fleetStats` in `lib/domain.ts`) feeds the dashboard, the type breakdown and the reports. The definition itself is unchanged:
+  ready = status «جاهزة» (Q3 open).
+- **Reports count a letter in its vehicle's unit even after the vehicle is archived**, so per-unit totals add up to the all-units total. Pending letters of
+  archived vehicles are marked «(مؤرشفة)».
+- **The audit filter finds deleted vehicles** by their code (taken from their own audit entries). Notes and scans deleted together with their order or letter
+  stay linked to the vehicle (0024).
+

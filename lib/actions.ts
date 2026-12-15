@@ -32,12 +32,19 @@ function dbMessage(error: { code?: string; message: string }): string {
   if (error.message.includes('maintenance_state_mismatch')) return 'حالة المركبة تتعارض مع أمر الصيانة المفتوح؛ حدّث الصفحة وأعد المحاولة';
   if (error.message.includes('letter_linked_to_order')) return 'لا يمكن نقل كتاب مرتبط بأمر صيانة إلى مركبة أخرى';
   if (error.message.includes('letter_has_replies')) return 'لا يمكن تحويل كتاب صادر له ردود إلى وارد؛ احذف الردود أو انقلها أولاً';
+  // Migrations 0022-0023.
+  if (error.message.includes('station_has_managers')) return 'لا يمكن حذف الوحدة: لها حسابات مدراء وحدة. انقلهم إلى وحدة أخرى أو احذف حساباتهم من «المستخدمون» أولاً';
+  if (error.message.includes('order_has_history')) return 'لا يمكن حذف أمر صيانة أُنجز سابقاً: هو جزء من سجل المركبة. أنهِه بدلاً من حذفه';
+  if (error.message.includes('not_latest_order')) return 'يمكن إعادة فتح آخر أمر صيانة للمركبة فقط؛ للمركبة أمر أحدث';
+  if (error.message.includes('letter_mismatch')) return 'الكتاب المختار لا يخص هذه المركبة';
   switch (error.code) {
     case '23505':
       return error.message.includes('one_open_order') || error.message.includes('already_in_maintenance')
         ? 'هذه المركبة لديها أمر صيانة مفتوح بالفعل'
+        : error.message.includes('one_order_per_letter') ? 'هذا الكتاب مرتبط بأمر صيانة آخر'
         : 'الاسم أو الرقم مستخدم من قبل';
-    case '23503': return 'لا يمكن الحذف: السجل مرتبط بمركبات';
+    // «insert or update … violates foreign key»: what was chosen no longer exists; otherwise a delete of something still in use.
+    case '23503': return error.message.startsWith('insert or update') ? 'أحد الخيارات المحددة (الوحدة أو النوع) لم يعد موجوداً؛ حدّث الصفحة وأعد المحاولة' : 'لا يمكن الحذف: السجل مرتبط بمركبات';
     case 'P0002': return 'السجل غير موجود أو تغيّرت حالته، حدّث الصفحة وأعد المحاولة';
     case '42501': return error.message.includes('maintenance_admin_only') ? 'حالة الصيانة تُدار من مدير النظام' : 'لا تملك صلاحية على هذا السجل';
     default: return 'تعذّر حفظ التغييرات، أعد المحاولة';
@@ -97,7 +104,9 @@ export async function saveRef(table: string, _: FormState, fd: FormData): Promis
     const r = await attempt(tx, tx => id
       ? tx`update ${tx(t)} set ${tx(payload)} where id = ${id}`
       : tx`insert into ${tx(t)} ${tx(payload)}`);
-    if (!r.error && id && t === 'workshops') await tx`update maintenance_orders set workshop = ${String((payload as { name?: string }).name ?? '')} where workshop_id = ${id}`;
+    // A renamed workshop shows its new name on current orders; orders of archived vehicles are frozen and keep the old one (0021).
+    if (!r.error && id && t === 'workshops') await tx`update maintenance_orders o set workshop = ${String((payload as { name?: string }).name ?? '')}
+      where o.workshop_id = ${id} and not exists (select 1 from vehicles v where v.id = o.vehicle_id and v.archived_at is not null)`;
     return r;
   });
   if (error) return { error: dbMessage(error), values };
@@ -279,6 +288,21 @@ export async function setOrderWorkshop(_: FormState, fd: FormData): Promise<Form
   return { done: true };
 }
 
+/** Link a letter of the same vehicle to a work order after it was opened (e.g. the approval that arrived later), change it, or unlink it.
+ *  The database checks that the letter belongs to the order's vehicle (0023) and is not linked to another order. */
+export async function setOrderLetter(_: FormState, fd: FormData): Promise<FormState> {
+  const values = raw(fd);
+  if (!(await isAdmin())) return { error: MAINT_ADMIN, values };
+  const id = values.id ?? '';
+  const letter = values.letter_id ?? '';
+  if (!UUID_RE.test(id) || !(letter === '' || UUID_RE.test(letter))) return { error: 'طلب غير صالح', values };
+  const res = await withUser(tx => attempt(tx, tx => tx`update maintenance_orders set letter_id = ${letter || null} where id = ${id}`));
+  if (res.error) return { fieldErrors: { letter_id: dbMessage(res.error) }, values };
+  if (res.data!.count === 0) return { error: 'أمر الصيانة لم يعد موجوداً؛ حدّث الصفحة', values };
+  revalidatePath('/', 'layout');
+  return { done: true };
+}
+
 const backTo = (fd: FormData) => {
   const back = String(fd.get('back') ?? '/maintenance');
   return back.startsWith('/') && !back.startsWith('//') ? back : '/maintenance';
@@ -456,8 +480,11 @@ export async function deleteLetterFile(fd: FormData): Promise<void> {
   const fileId = String(fd.get('file_id') ?? '');
   const letterId = String(fd.get('letter_id') ?? '');
   if (!UUID_RE.test(fileId) || !UUID_RE.test(letterId)) redirect('/letters');
-  const gone = await withUser(tx => tx<{ path: string }[]>`delete from letter_files where id = ${fileId} and letter_id = ${letterId} returning path`);
-  await removeObjects(gone.map(f => f.path));
+  const res = await withUser(tx => attempt(tx, tx => tx<{ path: string }[]>`delete from letter_files where id = ${fileId} and letter_id = ${letterId} returning path`));
+  if (res.error || res.data.length === 0) {
+    redirect(`/letters/${letterId}?error=${encodeURIComponent(res.error ? dbMessage(res.error) : 'الملف غير موجود أو حُذف من قبل')}`);
+  }
+  await removeObjects(res.data.map(f => f.path));
   revalidatePath(`/letters/${letterId}`);
   redirect(`/letters/${letterId}`);
 }
@@ -479,21 +506,29 @@ export async function deleteLetter(fd: FormData): Promise<void> {
 // ───────── Stage notes ─────────
 
 /** Adds a note to the order's current stage (notes stay with the stage they were written in). */
+// A refused note is reported on the maintenance page (it used to vanish silently).
+const noteFail = (msg: string): never => redirect(`/maintenance?error=${encodeURIComponent(msg)}`);
+
 export async function addStageNote(fd: FormData): Promise<void> {
-  if (!(await isAdmin())) return;
+  if (!(await isAdmin())) noteFail(MAINT_ADMIN);
   const id = String(fd.get('order_id') ?? '');
   const note = String(fd.get('note') ?? '').trim().slice(0, 1000);
-  if (!UUID_RE.test(id) || !note) return;
-  await withUser(tx => tx`
+  if (!UUID_RE.test(id)) noteFail('طلب غير صالح');
+  if (!note) noteFail('اكتب نص الملاحظة');
+  const res = await withUser(tx => attempt(tx, tx => tx`
     insert into maintenance_stage_notes (order_id, stage, note)
-    select id, stage, ${note} from maintenance_orders where id = ${id} and finished_at is null`);
+    select id, stage, ${note} from maintenance_orders where id = ${id} and finished_at is null`));
+  if (res.error) noteFail(dbMessage(res.error));
+  if (res.data!.count === 0) noteFail('أمر الصيانة أُنجز أو حُذف؛ لم تُضف الملاحظة');
   revalidatePath('/', 'layout');
 }
 
 export async function deleteStageNote(fd: FormData): Promise<void> {
-  if (!(await isAdmin())) return;
+  if (!(await isAdmin())) noteFail(MAINT_ADMIN);
   const id = String(fd.get('note_id') ?? '');
-  if (!UUID_RE.test(id)) return;
-  await withUser(tx => tx`delete from maintenance_stage_notes where id = ${id}`);
+  if (!UUID_RE.test(id)) noteFail('طلب غير صالح');
+  const res = await withUser(tx => attempt(tx, tx => tx`delete from maintenance_stage_notes where id = ${id}`));
+  if (res.error) noteFail(dbMessage(res.error));
+  if (res.data!.count === 0) noteFail('الملاحظة غير موجودة أو حُذفت من قبل');
   revalidatePath('/', 'layout');
 }

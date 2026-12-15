@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { LetterForm } from '@/components/letters/LetterForm';
 import type { PickVehicle } from '@/components/VehiclePicker';
 import { todayISO } from '@/lib/domain';
@@ -11,6 +11,8 @@ export default async function EditLetter({ params }: { params: Promise<{ id: str
   const { id } = await params;
   const [letter, everyVehicle, outLetters] = await Promise.all([getLetter(id), getAllVehicles(), getOutLetters()]);
   if (!letter) notFound();
+  // Records of an archived vehicle are frozen (0021): say so on the letter instead of offering a form the database refuses.
+  if (letter.vehicles?.archived_at) redirect(`/letters/${id}?error=${encodeURIComponent('الكتاب يخص مركبة مؤرشفة؛ سجلاتها للقراءة فقط.')}`);
   // Active vehicles, plus this letter's own vehicle even if it has been archived since.
   const fleet = everyVehicle.filter(v => !v.archived_at || v.id === letter.vehicle_id);
   const picks: PickVehicle[] = fleet.map(v => ({

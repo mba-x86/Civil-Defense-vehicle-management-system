@@ -1,6 +1,6 @@
 import 'server-only';
 import {
-  KIND_LABEL, PRIORITY_LABEL, STAGES, STATUS_META, WARN_DAYS, daysInWorkshop, daysSince, docLevel, formatDate, plural, todayISO,
+  KIND_LABEL, PRIORITY_LABEL, STAGES, STATUS_META, WARN_DAYS, daysInWorkshop, daysSince, docLevel, fleetStats, formatDate, plural, todayISO,
 } from '@/lib/domain';
 import { getArchivedFleet, getFleet, getLetters, getOpenOrders, getStations } from '@/lib/queries';
 import type { VehicleRow } from '@/lib/types';
@@ -53,7 +53,9 @@ export async function buildReport(key: ReportKey, station?: string, admin = true
   const inScope = (vehicleId: string) => !st || allFleet.find(v => v.id === vehicleId)?.station_id === st.id;
   const fleet = st ? allFleet.filter(v => v.station_id === st.id) : allFleet;
   const orders = allOrders.filter(o => inScope(o.vehicle_id));
-  const letters = allLetters.filter(l => inScope(l.vehicle_id));
+  // A letter belongs to its vehicle's unit even when the vehicle is archived (it is no longer in the fleet), so the
+  // per-unit reports add up to the all-units one.
+  const letters = allLetters.filter(l => !st || l.vehicles?.station_id === st.id);
   const today = todayISO();
   const meta = REPORTS.find(r => r.key === key)!;
   const generatedAt = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Hebron', dateStyle: 'short', timeStyle: 'short' }).format(new Date());
@@ -151,7 +153,8 @@ export async function buildReport(key: ReportKey, station?: string, admin = true
           { key: 'number', label: 'رقم الكتاب' }, { key: 'date', label: 'التاريخ' }, { key: 'subject', label: 'الموضوع' },
           { key: 'to', label: 'الجهة الموجّه إليها' }, { key: 'code', label: 'المركبة' }, { key: 'wait', label: 'مدة الانتظار' },
         ],
-        rows: list.map(l => ({ number: l.number ?? '—', date: formatDate(l.letter_date), subject: l.subject, to: l.recipient ?? '—', code: l.vehicles?.code ?? '—', wait: plural(daysSince(l.letter_date, today)) })),
+        rows: list.map(l => ({ number: l.number ?? '—', date: formatDate(l.letter_date), subject: l.subject, to: l.recipient ?? '—',
+          code: l.vehicles ? `${l.vehicles.code}${l.vehicles.archived_at ? ' (مؤرشفة)' : ''}` : '—', wait: plural(daysSince(l.letter_date, today)) })),
         empty: 'لا كتب صادرة بانتظار الرد.',
       }] };
     }
@@ -164,15 +167,15 @@ export async function buildReport(key: ReportKey, station?: string, admin = true
       }] };
 
     case 'summary': {
-      const n = fleet.length;
       const c = (f: (v: VehicleRow) => boolean) => fleet.filter(f).length;
-      const ready = c(v => v.status === 'ready'), maint = c(v => v.status === 'maintenance'), out = c(v => v.status === 'out_of_service');
+      const stats = (vs: VehicleRow[]) => fleetStats(vs.map(v => ({ status: v.status, running: v.is_running })));
+      const { total: n, ready, maint, out } = stats(fleet);
       const group = (name: (v: VehicleRow) => string) => {
         const m = new Map<string, VehicleRow[]>();
         for (const v of fleet) m.set(name(v), [...(m.get(name(v)) ?? []), v]);
         return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0], 'ar')).map(([k, vs]) => {
-          const r = vs.filter(v => v.status === 'ready').length;
-          return { name: k, total: vs.length, ready: r, maint: vs.filter(v => v.status === 'maintenance').length, out: vs.filter(v => v.status === 'out_of_service').length, running: vs.filter(v => v.is_running).length, pct: pct(r, vs.length) };
+          const s = stats(vs);
+          return { name: k, total: s.total, ready: s.ready, maint: s.maint, out: s.out, running: s.running, pct: pct(s.ready, s.total) };
         });
       };
       const gcols = (first: string): Col[] => [

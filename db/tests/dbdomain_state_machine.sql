@@ -41,17 +41,19 @@ select pg_temp.t('running on finished order -> P0002', $q$select set_maintenance
 select pg_temp.t('vehicle ready+running after finish', $q$select 1 from vehicles where id = pg_temp.veh(1) and status='ready' and is_running and next_service_date='2027-01-01'$q$);
 select pg_temp.t('reopen finished', $q$select reopen_maintenance(pg_temp.ord(1, true))$q$);
 select pg_temp.t('reopen an open order -> P0002', $q$select reopen_maintenance(pg_temp.ord(1))$q$, 'P0002');
-select pg_temp.t('cancel open order', $q$select cancel_maintenance(pg_temp.ord(1))$q$);
-select pg_temp.t('vehicle1 back to ready after cancel', $q$select 1 from vehicles where id = pg_temp.veh(1) and status='ready' and is_running$q$);
+-- 0023: a reopened order was finished once, so it is history and cannot be deleted; it is finished again instead.
+select pg_temp.t('cancel a reopened order -> 23514', $q$select cancel_maintenance(pg_temp.ord(1))$q$, '23514');
+select pg_temp.t('finish the reopened order', $q$select finish_maintenance(pg_temp.ord(1), null)$q$);
+select pg_temp.t('vehicle1 back to ready after finishing again', $q$select 1 from vehicles where id = pg_temp.veh(1) and status='ready' and is_running$q$);
 -- reopen when another order is open
 select pg_temp.t('v2 start', $q$select start_maintenance(pg_temp.veh(2),'periodic','high','first job',null,null)$q$);
 select pg_temp.t('v2 finish', $q$select finish_maintenance(pg_temp.ord(2), null)$q$);
 select pg_temp.t('v2 start second', $q$select start_maintenance(pg_temp.veh(2),'periodic','high','second job',null,null)$q$);
 select pg_temp.t('v2 reopen OLD order while another open -> 23505', $q$select reopen_maintenance((select id from maintenance_orders where vehicle_id=pg_temp.veh(2) and finished_at is not null))$q$, '23505');
 select pg_temp.t('v2 finish second', $q$select finish_maintenance(pg_temp.ord(2), null)$q$);
--- cancel of a FINISHED order must not touch the vehicle
+-- cancel of a FINISHED order is refused (0023) and does not touch the vehicle
 select pg_temp.t('v2 start third', $q$select start_maintenance(pg_temp.veh(2),'periodic','high','third job',null,null)$q$);
-select pg_temp.t('v2 cancel a finished (old) order while 3rd open', $q$select cancel_maintenance((select id from maintenance_orders where vehicle_id=pg_temp.veh(2) and finished_at is not null limit 1))$q$);
+select pg_temp.t('v2 cancel a finished (old) order while 3rd open -> 23514', $q$select cancel_maintenance((select id from maintenance_orders where vehicle_id=pg_temp.veh(2) and finished_at is not null limit 1))$q$, '23514');
 select pg_temp.t('v2 still maintenance after cancelling finished order', $q$select 1 from vehicles where id = pg_temp.veh(2) and status='maintenance'$q$);
 select pg_temp.t('v2 finish third', $q$select finish_maintenance(pg_temp.ord(2), null)$q$);
 select pg_temp.t('v2 reopen older finished order (documented behaviour: allowed)', $q$select reopen_maintenance((select id from maintenance_orders where vehicle_id=pg_temp.veh(2) and finished_at is not null order by started_at limit 1))$q$);
